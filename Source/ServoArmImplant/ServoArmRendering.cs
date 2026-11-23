@@ -186,6 +186,7 @@ namespace ServoArmImplant
             float aimAngle = AimAngle(pawn, facing, flags);
             var servoWeapons = ServoArmUtility.ServoWeapons(pawn);
             ThingWithComps handWeapon = ServoArmUtility.HandWeapon(pawn);
+            HediffComp_ServoArm servoComp = ServoArmUtility.GetServoArmComp(pawn);
 
             for (int i = 0; i < slots.Length; i++)
             {
@@ -217,6 +218,9 @@ namespace ServoArmImplant
                     {
                         weaponAngle = facing.AsAngle;
                     }
+                    if (!flags.HasFlag(PawnRenderFlags.NeverAimWeapon) && servoComp != null
+                        && servoComp.TryGetMeleeAnimation(weapon, out float swingAngle, out float swingOffset))
+                        weaponAngle = swingAngle + swingOffset * (slot.Mirror ? -1f : 1f);
                     DrawAtClaw(weapon, claw, weaponAngle, flags.HasFlag(PawnRenderFlags.DrawNow));
                 }
             }
@@ -227,7 +231,15 @@ namespace ServoArmImplant
             {
                 Verb effectiveVerb = (pawn.stances?.curStance as Stance_Busy)?.verb
                     ?? pawn.CurrentEffectiveVerb;
-                if (TryAimAngle(pawn, flags, out float handAngle)
+                if (!flags.HasFlag(PawnRenderFlags.NeverAimWeapon) && servoComp != null
+                    && servoComp.TryGetMeleeAnimation(handWeapon, out float handSwingAngle, out float handSwingOffset))
+                {
+                    float angle = handSwingAngle + handSwingOffset;
+                    Vector3 hand = drawPos + new Vector3(0f, 0f, .4f + handWeapon.def.equippedDistanceOffset)
+                        .RotatedBy(handSwingAngle) * scale;
+                    PawnRenderUtility.DrawEquipmentAiming(handWeapon, hand, angle);
+                }
+                else if (TryAimAngle(pawn, flags, out float handAngle)
                     && (effectiveVerb?.EquipmentSource == handWeapon
                         || handWeapon.def.IsRangedWeapon && effectiveVerb?.IsMeleeAttack == false))
                 {

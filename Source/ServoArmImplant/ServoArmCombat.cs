@@ -22,11 +22,13 @@ namespace ServoArmImplant
         {
             base.CompPostTick(ref severityAdjustment);
             TickAuxiliaryFire();
+            TickAuxiliaryMelee();
         }
 
         public override void CompExposeData()
         {
             base.CompExposeData();
+            ExposeMeleeData();
             Scribe_Collections.Look(ref fireStates, "servoWeaponFireStates", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -40,6 +42,11 @@ namespace ServoArmImplant
 
         internal void NotifyLeadAttack(Verb verb, LocalTargetInfo target)
         {
+            if (verb?.IsMeleeAttack == true)
+            {
+                NotifyLeadMelee(verb, target);
+                return;
+            }
             if (verb?.EquipmentSource == null || !verb.EquipmentSource.def.IsRangedWeapon
                 || verb.IsMeleeAttack)
                 return;
@@ -51,6 +58,7 @@ namespace ServoArmImplant
 
         internal void StopAuxiliaryFire()
         {
+            StopAuxiliaryMelee();
             activeAttackJob = null;
             sharedTarget = LocalTargetInfo.Invalid;
             leadWeapon = null;
@@ -344,7 +352,8 @@ namespace ServoArmImplant
     {
         internal static bool CasterIsPawnOutsideAuxiliaryFire(Verb verb)
         {
-            return verb != null && verb.CasterIsPawn && !ServoAuxiliaryRegistry.TryGet(verb, out _);
+            return verb != null && verb.CasterIsPawn && !ServoAuxiliaryRegistry.TryGet(verb, out _)
+                && !ServoMeleeRuntime.TryGet(verb, out _);
         }
 
         internal static IEnumerable<CodeInstruction> ReplaceCasterIsPawn(
@@ -395,6 +404,15 @@ namespace ServoArmImplant
     {
         private static bool Prefix(Verb __instance, ref bool __result)
         {
+            if (__instance.IsMeleeAttack && !ServoMeleeRuntime.TryGet(__instance, out _))
+            {
+                HediffComp_ServoArm comp = ServoArmUtility.GetServoArmComp(__instance.CasterPawn);
+                if (comp != null && !comp.CanStartLeadMelee(__instance))
+                {
+                    __result = false;
+                    return false;
+                }
+            }
             if (!ServoAuxiliaryRegistry.TryGet(__instance, out ServoWeaponFireState state)
                 || state.StartingAuxiliaryCast) return true;
             if (state.PrepareForVanillaCast()) return true;
@@ -404,7 +422,8 @@ namespace ServoArmImplant
 
         private static void Postfix(Verb __instance, LocalTargetInfo castTarg, bool __result)
         {
-            if (!__result || ServoAuxiliaryRegistry.TryGet(__instance, out _)) return;
+            if (!__result || ServoAuxiliaryRegistry.TryGet(__instance, out _)
+                || ServoMeleeRuntime.TryGet(__instance, out _)) return;
             ServoArmUtility.GetServoArmComp(__instance.CasterPawn)?.NotifyLeadAttack(__instance, castTarg);
         }
     }
