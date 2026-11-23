@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <HediffDef ParentName="ImplantHediffBase">
+    <defName>ServoArmImplantHediff</defName>
+    <label>servo arm implant</label>
+    <labelNoun>a servo arm implant</labelNoun>
+    <description>A servo arm system installed in the torso. Its five interfaces support any mix of ranged and melee weapons. Usable ranged weapons fire in parallel at distance, each with its own warmup and cooldown. In close combat, all equipped weapons participate in original melee attack selection.</description>
+    <descriptionHyperlinks>
+      <ThingDef>ServoArmImplant</ThingDef>
+    </descriptionHyperlinks>
+    <spawnThingOnRemoved>ServoArmImplant</spawnThingOnRemoved>
+    <stages>
+      <li>
+        <capMods>
+          <li>
+            <capacity>Manipulation</capacity>
+            <offset>0.35</offset>
+          </li>
+        </capMods>
+      </li>
+    </stages>
+    <comps>
+      <li Class="ServoArmImplant.HediffCompProperties_ServoArm" />
+    </comps>
+    <duplicationAllowed>false</duplicationAllowed>
+  </HediffDef>
+
+  <RecipeDef ParentName="SurgeryInstallImplantBase">
+    <defName>InstallServoArmImplant</defName>
+    <label>install servo arm implant</label>
+    <description>Install a servo arm implant in the torso.</description>
+    <descriptionHyperlinks>
+      <ThingDef>ServoArmImplant</ThingDef>
+      <HediffDef>ServoArmImplantHediff</HediffDef>
+    </descriptionHyperlinks>
+    <jobString>Installing servo arm implant.</jobString>
+    <ingredients>
+      <li>
+        <filter>
+          <thingDefs><li>ServoArmImplant</li></thingDefs>
+        </filter>
+        <count>1</count>
+      </li>
+    </ingredients>
+    <fixedIngredientFilter>
+      <thingDefs><li>ServoArmImplant</li></thingDefs>
+    </fixedIngredientFilter>
+    <appliedOnFixedBodyParts><li>Torso</li></appliedOnFixedBodyParts>
+    <addsHediff>ServoArmImplantHediff</addsHediff>
+    <skillRequirements>
+      <li>
+        <skill>Medicine</skill>
+        <minLevel>5</minLevel>
+      </li>
+    </skillRequirements>
+  </RecipeDef>
+
+  <RecipeDef ParentName="SurgeryRemoveImplantBase">
+    <defName>RemoveServoArmImplant</defName>
+    <label>remove servo arm implant</label>
+    <description>Remove the servo arm implant from the torso.</description>
+    <jobString>Removing servo arm implant.</jobString>
+    <removesHediff>ServoArmImplantHediff</removesHediff>
+    <skillRequirements>
+      <li>
+        <skill>Medicine</skill>
+        <minLevel>5</minLevel>
+      </li>
+    </skillRequirements>
+  </RecipeDef>
+</Defs>

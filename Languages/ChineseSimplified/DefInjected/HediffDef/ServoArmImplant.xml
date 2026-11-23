@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <ServoArmImplantHediff.label>伺服臂植入物</ServoArmImplantHediff.label>
+  <ServoArmImplantHediff.labelNoun>伺服臂植入物</ServoArmImplantHediff.labelNoun>
+  <ServoArmImplantHediff.description>植入躯体的伺服臂系统。五个接口可任意搭配近战和远程武器。远距离时，满足射程和射线条件的远程武器会并行攻击，各自使用原有预热和冷却；进入近战距离后，所有已装备武器参与原版近战攻击选择。</ServoArmImplantHediff.description>
+</LanguageData>

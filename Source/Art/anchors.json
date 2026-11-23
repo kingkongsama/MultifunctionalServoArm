@@ -1,0 +1,74 @@
+{
+  "FrontUpper": {
+    "texture": "/Users/mqkj/Desktop/\u4f3a\u670d\u81c2\u690d\u5165\u7269/Textures/Things/ServoArm/FrontUpper.png",
+    "rootUV": [
+      0.4,
+      0.82
+    ],
+    "clawUV": [
+      0.645,
+      0.144
+    ],
+    "drawSize": 0.75,
+    "clawRadius": 0.15,
+    "clawOverlay": "/Users/mqkj/Desktop/\u4f3a\u670d\u81c2\u690d\u5165\u7269/Textures/Things/ServoArm/FrontUpperClaw.png",
+    "sourceSize": [
+      1254,
+      1254
+    ]
+  },
+  "FrontLower": {
+    "texture": "/Users/mqkj/Desktop/\u4f3a\u670d\u81c2\u690d\u5165\u7269/Textures/Things/ServoArm/FrontLower.png",
+    "rootUV": [
+      0.32,
+      0.235
+    ],
+    "clawUV": [
+      0.71,
+      0.795
+    ],
+    "drawSize": 0.6,
+    "clawRadius": 0.16,
+    "clawOverlay": "/Users/mqkj/Desktop/\u4f3a\u670d\u81c2\u690d\u5165\u7269/Textures/Things/ServoArm/FrontLowerClaw.png",
+    "sourceSize": [
+      1254,
+      1254
+    ]
+  },
+  "SideUpper": {
+    "texture": "/Users/mqkj/Desktop/\u4f3a\u670d\u81c2\u690d\u5165\u7269/Textures/Things/ServoArm/SideUpper.png",
+    "rootUV": [
+      0.616,
+      0.775
+    ],
+    "clawUV": [
+      0.735,
+      0.185
+    ],
+    "drawSize": 0.8,
+    "clawRadius": 0.16,
+    "clawOverlay": "/Users/mqkj/Desktop/\u4f3a\u670d\u81c2\u690d\u5165\u7269/Textures/Things/ServoArm/SideUpperClaw.png",
+    "sourceSize": [
+      1254,
+      1254
+    ]
+  },
+  "SideLower": {
+    "texture": "/Users/mqkj/Desktop/\u4f3a\u670d\u81c2\u690d\u5165\u7269/Textures/Things/ServoArm/SideLower.png",
+    "rootUV": [
+      0.409,
+      0.191
+    ],
+    "clawUV": [
+      0.695,
+      0.773
+    ],
+    "drawSize": 0.58,
+    "clawRadius": 0.16,
+    "clawOverlay": "/Users/mqkj/Desktop/\u4f3a\u670d\u81c2\u690d\u5165\u7269/Textures/Things/ServoArm/SideLowerClaw.png",
+    "sourceSize": [
+      1254,
+      1254
+    ]
+  }
+}

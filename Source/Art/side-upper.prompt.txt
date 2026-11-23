@@ -1,0 +1,8 @@
+Use case: stylized-concept
+Asset type: a single isolated SIDE-VIEW UPPER servo arm sprite for a RimWorld mod, pawn facing east/right.
+Input images: Image 1 is the flat gray mechanical-arm STYLE reference. Image 2 is the SIDE-VIEW red-line POSE sketch: use the UPPER bent shape to the right of the left-facing pawn, but mirror it for an east-facing pawn. Image 3 is the approved front-upper sprite, for matching palette and flat render style only, not its pose.
+Primary request: create one upper servo arm in orthographic SIDE profile. Root/torso attachment centered at (750,780); bulky elbow at (260,470); empty open gripping claw socket centered at (740,150). A distinct wide '<' silhouette: from lower-right torso mount extend up-and-back to a left elbow, then turn up-and-forward to upper-right claw. Two sloping segments and a strong elbow bend, NOT an upright straight limb or human arm. The backside/west side of an east-facing pawn is to image-left.
+Style/medium: flat hard-edged RimWorld sprite, broad charcoal outlines, simple dark red armor panels, two-tone gunmetal joint bearings, tiny steel highlights. No realistic texture or 3D perspective; readable at 50 pixels tall.
+Scene/backdrop: perfectly uniform bright green #00ff00 chroma-key background, no green on the arm, no shadows, no gradients.
+Composition/framing: 1024x1024 square, one complete arm with 70 pixels margin, root/elbow/claw near the specified coordinates. Claw opens toward image-right with a clear empty grip socket. No weapon in the claw; the game supplies it.
+Constraints: one arm only, no pawn or body, no person or human hands, no gun, weapon, extra limbs, text, label, arrows, grid, border, watermark, cable clutter or ground. Do not copy the screenshots into the result.

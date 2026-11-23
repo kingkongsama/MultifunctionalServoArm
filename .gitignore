@@ -1,0 +1,14 @@
+.DS_Store
+._*
+**/obj/
+**/bin/
+.vs/
+.idea/
+*.user
+*.suo
+*.pdb
+Assemblies/*.deps.json
+*.zip
+.env
+.env.*
+!.env.example

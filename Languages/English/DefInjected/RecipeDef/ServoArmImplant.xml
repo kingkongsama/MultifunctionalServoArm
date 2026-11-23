@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <MakeServoArmImplant.label>make servo arm implant</MakeServoArmImplant.label>
+  <MakeServoArmImplant.description>Make a servo arm implant for installation in a pawn's torso.</MakeServoArmImplant.description>
+  <MakeServoArmImplant.jobString>Making servo arm implant.</MakeServoArmImplant.jobString>
+  <InstallServoArmImplant.label>install servo arm implant</InstallServoArmImplant.label>
+  <InstallServoArmImplant.description>Install a servo arm implant in the torso.</InstallServoArmImplant.description>
+  <InstallServoArmImplant.jobString>Installing servo arm implant.</InstallServoArmImplant.jobString>
+  <RemoveServoArmImplant.label>remove servo arm implant</RemoveServoArmImplant.label>
+  <RemoveServoArmImplant.description>Remove the servo arm implant from the torso.</RemoveServoArmImplant.description>
+  <RemoveServoArmImplant.jobString>Removing servo arm implant.</RemoveServoArmImplant.jobString>
+</LanguageData>

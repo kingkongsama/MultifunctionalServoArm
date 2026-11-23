@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>伺服臂植入物 / Servo Arm Implant</name>
+  <author>Codex</author>
+  <packageId>codex.servoarmimplant</packageId>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <modDependencies>
+    <li>
+      <packageId>brrainz.harmony</packageId>
+      <displayName>Harmony</displayName>
+      <steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+      <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+    </li>
+  </modDependencies>
+  <loadAfter>
+    <li>brrainz.harmony</li>
+    <li>PeteTimesSix.SimpleSidearms</li>
+  </loadAfter>
+  <description>伺服臂植入物 / Servo arm implant. 共五个武器接口，近战与远程武器可任意搭配；远程武器可并行开火，贴身时使用原本的近战攻击。 Five weapon interfaces support any mix of ranged and melee weapons. Ranged weapons fire in parallel; close combat uses the original melee attacks.</description>
+</ModMetaData>

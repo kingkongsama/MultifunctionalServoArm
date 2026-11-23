@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <ServoArmImplantHediff.label>servo arm implant</ServoArmImplantHediff.label>
+  <ServoArmImplantHediff.labelNoun>a servo arm implant</ServoArmImplantHediff.labelNoun>
+  <ServoArmImplantHediff.description>A servo arm system installed in the torso. Its five interfaces support any mix of ranged and melee weapons. Usable ranged weapons fire in parallel at distance, each with its own warmup and cooldown. In close combat, all equipped weapons participate in original melee attack selection.</ServoArmImplantHediff.description>
+</LanguageData>

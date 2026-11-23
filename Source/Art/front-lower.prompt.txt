@@ -1,0 +1,8 @@
+Use case: stylized-concept
+Asset type: a single isolated front-view LOWER servo arm sprite for a RimWorld mod.
+Input images: Image 1 is the flat gray mechanical-arm texture STYLE reference. Image 2 is the front-view red-line POSE reference: the two LOWER red strokes beside the pawn's waist. Image 3 is the approved front-upper sprite; copy its red/gunmetal palette and simple rendering, not its pose.
+Primary request: create one FRONT-VIEW right-hand LOWER servo arm, root centered at (250,240), bent elbow at (600,400), open gripper socket centered at (780,770). It extends outward from the waist and then diagonally DOWN and OUTWARD, like the bottom-right red line of reference 2. Two distinct mechanical segments and a pivot joint. This is a genuinely different front-lower projection, NOT a rotated upper arm, NOT a tall upright hook. The mirrored left arm will be made locally.
+Style/medium: broad charcoal outlines, simple dark red armor plates and two-tone gunmetal bearings; a few steel highlights. Flat hard-edged low-detail RimWorld sprite readable at 50 pixels. Orthographic front projection, no 3D perspective, no small noisy details.
+Scene/backdrop: perfectly uniform bright green #00ff00 chroma-key background. No green on the arm, no shadow, no gradient.
+Composition/framing: 1024x1024 square, single complete arm with all joints and claw, at least 70 pixels padding, near the given coordinates. Empty open claw points diagonally down and outward; center of grip socket is clear for a separately drawn weapon.
+Constraints: only one arm, no pawn, person, body, human hand, weapon, extra limbs, cables, text, labels, arrows, grid, border, watermark or ground. Do not copy screenshots or the green background shading of any reference.
