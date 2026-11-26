@@ -101,9 +101,13 @@ namespace ServoArmImplant
                         bool east = facing == 1;
                         bool farSide = east ? left : !left;
                         float sign = east ? 1f : -1f;
+                        // Separate the two otherwise coincident side-view claws. Their
+                        // weapons run horizontally, so a modest vertical stagger keeps
+                        // the far-side weapon visible without moving it off its claw.
+                        float sideSeparation = farSide ? (upper ? .28f : -.28f) : 0f;
                         slots[i] = new ServoArmSlot(upper ? SideUpper : SideLower,
                             new Vector3(sign * (farSide ? -.005f : .03f), 0f,
-                                (upper ? .02f : -.17f) + (farSide ? .018f : 0f)),
+                                (upper ? .02f : -.17f) + (farSide ? .018f : 0f) + sideSeparation),
                             !east, farSide ? -8f + i * .1f : 92f + i * .1f);
                     }
                 }
@@ -118,13 +122,15 @@ namespace ServoArmImplant
         internal static bool TryGetClawPosition(Pawn pawn, ThingWithComps weapon, out Vector3 claw)
         {
             claw = default;
-            if (pawn == null || weapon == null || !pawn.Rotation.IsValid
-                || !ServoArmUtility.HasServoArm(pawn))
+            if (pawn == null || weapon == null || !pawn.Rotation.IsValid)
             {
                 return false;
             }
 
-            var servoWeapons = ServoArmUtility.ServoWeapons(pawn);
+            HediffComp_ServoArm comp = ServoArmUtility.GetServoArmComp(pawn);
+            if (comp == null) return false;
+            comp.EnsureEquipmentCache();
+            var servoWeapons = comp.CachedServoWeapons;
             int index = servoWeapons.IndexOf(weapon);
             if (index < 0 || index >= 4)
             {
@@ -152,7 +158,8 @@ namespace ServoArmImplant
 
         private static bool Prefix(Pawn pawn, Vector3 drawPos, Rot4 facing, PawnRenderFlags flags)
         {
-            if (!ServoArmUtility.HasServoArm(pawn) || pawn.equipment == null || !facing.IsValid
+            HediffComp_ServoArm servoComp = ServoArmUtility.GetServoArmComp(pawn);
+            if (servoComp == null || pawn.equipment == null || !facing.IsValid
                 || pawn.GetPosture() != PawnPosture.Standing)
             {
                 return true;
@@ -163,7 +170,7 @@ namespace ServoArmImplant
             if (!pawn.Dead && !flags.HasFlag(PawnRenderFlags.Invisible)
                 && !flags.HasFlag(PawnRenderFlags.Cache) && !flags.HasFlag(PawnRenderFlags.Portrait))
             {
-                Draw(pawn, drawPos, facing, flags);
+                Draw(pawn, drawPos, facing, flags, servoComp);
             }
             if (pawn.apparel != null)
             {
@@ -175,7 +182,8 @@ namespace ServoArmImplant
             return false;
         }
 
-        private static void Draw(Pawn pawn, Vector3 drawPos, Rot4 facing, PawnRenderFlags flags)
+        private static void Draw(Pawn pawn, Vector3 drawPos, Rot4 facing, PawnRenderFlags flags,
+            HediffComp_ServoArm servoComp)
         {
             // Preserve the caller's world altitude (including raised/airborne pawn positions).
             Vector3 bodyOrigin = drawPos;
@@ -183,10 +191,14 @@ namespace ServoArmImplant
             float scale = pawn.ageTracker.CurLifeStage.equipmentDrawDistanceFactor;
             ServoArmSlot[] slots = ServoArmLayout.For(facing);
             bool showWeapons = pawn.CurJob?.def?.neverShowWeapon != true;
-            float aimAngle = AimAngle(pawn, facing, flags);
-            var servoWeapons = ServoArmUtility.ServoWeapons(pawn);
-            ThingWithComps handWeapon = ServoArmUtility.HandWeapon(pawn);
-            HediffComp_ServoArm servoComp = ServoArmUtility.GetServoArmComp(pawn);
+            bool hasAim = TryAimAngle(pawn, flags, out float aimedAngle);
+            float aimAngle = hasAim ? aimedAngle : facing.AsAngle;
+            servoComp.EnsureEquipmentCache();
+            var servoWeapons = servoComp.CachedServoWeapons;
+            ThingWithComps handWeapon = servoComp.CachedHandWeapon;
+            // Without an aiming stance every weapon uses the facing angle (or its own
+            // swing animation). No combat selection is needed for that idle rendering.
+            Verb effectiveVerb = hasAim ? (pawn.stances?.curStance as Stance_Busy)?.verb : null;
 
             for (int i = 0; i < slots.Length; i++)
             {
@@ -205,16 +217,15 @@ namespace ServoArmImplant
             for (int i = 0; i < servoWeapons.Count && i < slots.Length; i++)
             {
                 ThingWithComps weapon = servoWeapons[i];
+                if (weapon == null) continue;
                 ServoArmSlot slot = slots[i];
                 if (showWeapons)
                 {
                     Vector3 claw = slot.Claw(bodyOrigin, scale);
                     claw.y += WeaponLayerOffset;
                     float weaponAngle = aimAngle;
-                    Verb effective = (pawn.stances?.curStance as Stance_Busy)?.verb
-                        ?? pawn.CurrentEffectiveVerb;
                     if (weapon.def.IsMeleeWeapon
-                        && (effective?.IsMeleeAttack != true || effective.EquipmentSource != weapon))
+                        && (effectiveVerb?.IsMeleeAttack != true || effectiveVerb.EquipmentSource != weapon))
                     {
                         weaponAngle = facing.AsAngle;
                     }
@@ -225,12 +236,10 @@ namespace ServoArmImplant
                 }
             }
 
-            // The fifth interface is the pawn's original hand: melee is preferred there;
-            // otherwise the first gun stays in hand. All other weapons occupy servo claws.
+            // The fifth interface is the pawn's vanilla primary weapon. The four dedicated
+            // trackers above retain stable claw assignments even when another slot is empty.
             if (showWeapons && handWeapon != null)
             {
-                Verb effectiveVerb = (pawn.stances?.curStance as Stance_Busy)?.verb
-                    ?? pawn.CurrentEffectiveVerb;
                 if (!flags.HasFlag(PawnRenderFlags.NeverAimWeapon) && servoComp != null
                     && servoComp.TryGetMeleeAnimation(handWeapon, out float handSwingAngle, out float handSwingOffset))
                 {
@@ -239,13 +248,13 @@ namespace ServoArmImplant
                         .RotatedBy(handSwingAngle) * scale;
                     PawnRenderUtility.DrawEquipmentAiming(handWeapon, hand, angle);
                 }
-                else if (TryAimAngle(pawn, flags, out float handAngle)
+                else if (hasAim
                     && (effectiveVerb?.EquipmentSource == handWeapon
                         || handWeapon.def.IsRangedWeapon && effectiveVerb?.IsMeleeAttack == false))
                 {
                     Vector3 hand = drawPos + new Vector3(0f, 0f, .4f + handWeapon.def.equippedDistanceOffset)
-                        .RotatedBy(handAngle) * scale;
-                    PawnRenderUtility.DrawEquipmentAiming(handWeapon, hand, handAngle);
+                        .RotatedBy(aimedAngle) * scale;
+                    PawnRenderUtility.DrawEquipmentAiming(handWeapon, hand, aimedAngle);
                 }
                 else if (PawnRenderUtility.CarryWeaponOpenly(pawn))
                 {
@@ -272,13 +281,17 @@ namespace ServoArmImplant
             Mesh mesh = flip ? MeshPool.plane10Flip : MeshPool.plane10;
             rotation += flip ? -180f - weapon.def.equippedAngleOffset : weapon.def.equippedAngleOffset;
             CompEquippable equippable = weapon.GetComp<CompEquippable>();
-            if (equippable != null)
+            if (equippable != null && weapon.def.recoilPower > 0f)
             {
                 // Translational recoil would detach the grip from a static claw. Retain the
                 // original recoil angle, but pivot it around the grip socket instead.
-                EquipmentUtility.Recoil(weapon.def, EquipmentUtility.GetRecoilVerb(equippable.AllVerbs),
-                    out _, out float recoilAngle, aimAngle);
-                rotation += recoilAngle;
+                Verb_LaunchProjectile recoilVerb = EquipmentUtility.GetRecoilVerb(equippable.AllVerbs);
+                if (recoilVerb != null
+                    && Find.TickManager.TicksGame - recoilVerb.LastShotTick < weapon.def.recoilRelaxation)
+                {
+                    EquipmentUtility.Recoil(weapon.def, recoilVerb, out _, out float recoilAngle, aimAngle);
+                    rotation += recoilAngle;
+                }
             }
             Vector2 grip = weapon.def.GetModExtension<ServoWeaponGrip>()?.gripOffset
                 ?? Vector2.zero;
@@ -289,11 +302,6 @@ namespace ServoArmImplant
             Matrix4x4 matrix = Matrix4x4.TRS(center, Quaternion.AngleAxis(rotation % 360f, Vector3.up),
                 new Vector3(graphic.drawSize.x, 0f, graphic.drawSize.y));
             GenDraw.DrawMeshNowOrLater(mesh, matrix, material, drawNow);
-        }
-
-        private static float AimAngle(Pawn pawn, Rot4 facing, PawnRenderFlags flags)
-        {
-            return TryAimAngle(pawn, flags, out float angle) ? angle : facing.AsAngle;
         }
 
         private static bool TryAimAngle(Pawn pawn, PawnRenderFlags flags, out float angle)

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -31,11 +31,33 @@ namespace ServoArmImplant
 
     public sealed partial class HediffComp_ServoArm : HediffComp
     {
+        public override void CompPostMake()
+        {
+            base.CompPostMake();
+            EnsureServoSlots();
+        }
+
+        public override void CompPostPostAdd(DamageInfo? dinfo)
+        {
+            base.CompPostPostAdd(dinfo);
+            ServoArmUtility.RegisterServoArmComp(Pawn, this);
+            EnsureServoSlots();
+        }
+
         public override void CompPostPostRemoved()
         {
             StopAuxiliaryFire();
+            ReleaseServoWeapons(preferDrop: Pawn?.Spawned == true);
             base.CompPostPostRemoved();
-            ServoArmUtility.RestoreVanillaWeaponLimit(Pawn);
+            // Releasing slot contents can invoke other equipment patches. Invalidate last
+            // so none of those callbacks can leave the removed comp cached afterwards.
+            ServoArmUtility.InvalidateServoArmCache(Pawn);
+        }
+
+        public override void Notify_PawnDied(DamageInfo? dinfo, Hediff culprit = null)
+        {
+            base.Notify_PawnDied(dinfo, culprit);
+            ReleaseServoWeapons(preferDrop: true);
         }
     }
 
@@ -44,40 +66,68 @@ namespace ServoArmImplant
         internal const int MaxWeapons = 5;
 
         private static HediffDef servoArmDef;
+        private static readonly ConditionalWeakTable<Pawn, ServoArmCacheEntry> ServoArmCache =
+            new ConditionalWeakTable<Pawn, ServoArmCacheEntry>();
+
+        private sealed class ServoArmCacheEntry
+        {
+            internal HediffSet HediffSet;
+            internal int HediffCount = -1;
+            internal bool HasImplant;
+            internal HediffComp_ServoArm Comp;
+        }
 
         internal static bool HasServoArm(Pawn pawn)
         {
-            if (pawn?.health?.hediffSet == null)
-            {
-                return false;
-            }
-
-            servoArmDef ??= DefDatabase<HediffDef>.GetNamedSilentFail("ServoArmImplantHediff");
-            return servoArmDef != null && pawn.health.hediffSet.HasHediff(servoArmDef);
+            return GetServoArmCache(pawn)?.HasImplant == true;
         }
 
         internal static HediffComp_ServoArm GetServoArmComp(Pawn pawn)
         {
-            if (pawn?.health?.hediffSet == null)
-            {
-                return null;
-            }
+            return GetServoArmCache(pawn)?.Comp;
+        }
+
+        private static ServoArmCacheEntry GetServoArmCache(Pawn pawn)
+        {
+            HediffSet hediffSet = pawn?.health?.hediffSet;
+            if (hediffSet == null) return null;
 
             servoArmDef ??= DefDatabase<HediffDef>.GetNamedSilentFail("ServoArmImplantHediff");
-            if (servoArmDef == null)
-            {
-                return null;
-            }
+            if (servoArmDef == null) return null;
 
-            List<Hediff> hediffs = pawn.health.hediffSet.hediffs;
+            List<Hediff> hediffs = hediffSet.hediffs;
+            ServoArmCacheEntry cache = ServoArmCache.GetOrCreateValue(pawn);
+            if (cache.HediffSet == hediffSet && cache.HediffCount == hediffs.Count)
+                return cache;
+
+            cache.HediffSet = hediffSet;
+            cache.HediffCount = hediffs.Count;
+            cache.HasImplant = false;
+            cache.Comp = null;
             for (int i = 0; i < hediffs.Count; i++)
             {
-                if (hediffs[i].def == servoArmDef)
-                {
-                    return hediffs[i].TryGetComp<HediffComp_ServoArm>();
-                }
+                if (hediffs[i].def != servoArmDef) continue;
+                cache.HasImplant = true;
+                cache.Comp = hediffs[i].TryGetComp<HediffComp_ServoArm>();
+                break;
             }
-            return null;
+            return cache;
+        }
+
+        internal static void RegisterServoArmComp(Pawn pawn, HediffComp_ServoArm comp)
+        {
+            HediffSet hediffSet = pawn?.health?.hediffSet;
+            if (hediffSet == null || comp == null) return;
+            ServoArmCacheEntry cache = ServoArmCache.GetOrCreateValue(pawn);
+            cache.HediffSet = hediffSet;
+            cache.HediffCount = hediffSet.hediffs.Count;
+            cache.HasImplant = true;
+            cache.Comp = comp;
+        }
+
+        internal static void InvalidateServoArmCache(Pawn pawn)
+        {
+            if (pawn != null) ServoArmCache.Remove(pawn);
         }
 
         internal static bool IsSupportedWeapon(ThingWithComps weapon)
@@ -85,67 +135,10 @@ namespace ServoArmImplant
             return weapon?.def != null && (weapon.def.IsRangedWeapon || weapon.def.IsMeleeWeapon);
         }
 
-        internal static bool NeedsRoom(Pawn_EquipmentTracker tracker, ThingWithComps incoming)
-        {
-            List<ThingWithComps> weapons = tracker.AllEquipmentListForReading
-                .Where(IsSupportedWeapon)
-                .ToList();
-
-            return weapons.Count >= MaxWeapons;
-        }
-
-        internal static ThingWithComps FindReplacement(Pawn_EquipmentTracker tracker, ThingWithComps incoming)
-        {
-            List<ThingWithComps> weapons = tracker.AllEquipmentListForReading
-                .Where(IsSupportedWeapon)
-                .ToList();
-            // Only the total is limited. Replace the oldest weapon once all five slots are full.
-            return weapons.FirstOrDefault();
-        }
-
         internal static ThingWithComps HandWeapon(Pawn pawn)
         {
-            List<ThingWithComps> equipment = pawn?.equipment?.AllEquipmentListForReading;
-            if (equipment == null)
-            {
-                return null;
-            }
-
-            return equipment.FirstOrDefault(w => w.def.IsMeleeWeapon)
-                ?? equipment.FirstOrDefault(w => w.def.IsRangedWeapon);
-        }
-
-        internal static List<ThingWithComps> ServoWeapons(Pawn pawn)
-        {
-            List<ThingWithComps> result = new List<ThingWithComps>(4);
-            List<ThingWithComps> equipment = pawn?.equipment?.AllEquipmentListForReading;
-            ThingWithComps hand = HandWeapon(pawn);
-            if (equipment == null)
-            {
-                return result;
-            }
-
-            for (int i = 0; i < equipment.Count && result.Count < 4; i++)
-            {
-                ThingWithComps weapon = equipment[i];
-                if (weapon != hand && IsSupportedWeapon(weapon))
-                {
-                    result.Add(weapon);
-                }
-            }
-            return result;
-        }
-
-        internal static bool MakeRoom(Pawn_EquipmentTracker tracker, ThingWithComps incoming, out ThingWithComps dropped)
-        {
-            dropped = null;
-            if (!NeedsRoom(tracker, incoming))
-            {
-                return true;
-            }
-
-            ThingWithComps replacement = FindReplacement(tracker, incoming);
-            return replacement != null && tracker.TryDropEquipment(replacement, out dropped, tracker.pawn.Position);
+            ThingWithComps weapon = pawn?.equipment?.Primary;
+            return IsSupportedWeapon(weapon) ? weapon : null;
         }
 
         internal static Verb SelectAttackVerb(Pawn pawn, Thing target, bool allowManualCastWeapons)
@@ -155,8 +148,12 @@ namespace ServoArmImplant
                 return pawn.meleeVerbs.TryGetMeleeVerb(target);
             }
 
-            List<Verb> rangedVerbs = new List<Verb>();
-            List<ThingWithComps> equipment = pawn.equipment.AllEquipmentListForReading;
+            Verb longestRangeVerb = null;
+            float longestRange = 0f;
+            HediffComp_ServoArm comp = GetServoArmComp(pawn);
+            if (comp == null) return pawn.meleeVerbs.TryGetMeleeVerb(target);
+            comp.EnsureEquipmentCache();
+            List<ThingWithComps> equipment = comp.CachedWeapons;
             for (int i = 0; i < equipment.Count; i++)
             {
                 ThingWithComps weapon = equipment[i];
@@ -185,65 +182,19 @@ namespace ServoArmImplant
                         continue;
                     }
 
-                    rangedVerbs.Add(verb);
+                    if (target != null && verb.CanHitTargetFrom(pawn.Position, target)) return verb;
+                    float range = verb.EffectiveRange;
+                    if (longestRangeVerb == null || range.CompareTo(longestRange) > 0)
+                    {
+                        longestRangeVerb = verb;
+                        longestRange = range;
+                    }
                 }
             }
 
-            if (rangedVerbs.Count == 0)
-            {
-                return pawn.meleeVerbs.TryGetMeleeVerb(target);
-            }
-
-            if (target != null)
-            {
-                Verb ready = rangedVerbs
-                    .Where(v => v.CanHitTargetFrom(pawn.Position, target))
-                    .FirstOrDefault();
-                if (ready != null)
-                {
-                    return ready;
-                }
-            }
-
-            return rangedVerbs
-                .OrderByDescending(v => v.EffectiveRange)
-                .First();
+            return longestRangeVerb ?? pawn.meleeVerbs.TryGetMeleeVerb(target);
         }
 
-        internal static void RestoreVanillaWeaponLimit(Pawn pawn)
-        {
-            if (pawn?.equipment == null)
-            {
-                return;
-            }
-
-            List<ThingWithComps> weapons = pawn.equipment.AllEquipmentListForReading
-                .Where(IsSupportedWeapon)
-                .ToList();
-            if (weapons.Count <= 1)
-            {
-                return;
-            }
-
-            ThingWithComps keep = weapons.FirstOrDefault(w => w.def.IsMeleeWeapon) ?? weapons[0];
-            for (int i = weapons.Count - 1; i >= 0; i--)
-            {
-                ThingWithComps weapon = weapons[i];
-                if (weapon == keep)
-                {
-                    continue;
-                }
-
-                if (pawn.Spawned)
-                {
-                    pawn.equipment.TryDropEquipment(weapon, out _, pawn.Position);
-                }
-                else if (pawn.inventory != null)
-                {
-                    pawn.equipment.TryTransferEquipmentToContainer(weapon, pawn.inventory.innerContainer);
-                }
-            }
-        }
     }
 
     internal static class SimpleSidearmsCompatibility
@@ -295,83 +246,6 @@ namespace ServoArmImplant
             }
 
             __result = null;
-            return false;
-        }
-    }
-
-    [HarmonyPatch]
-    internal static class Patch_MakeRoomFor
-    {
-        private static MethodBase TargetMethod()
-        {
-            return AccessTools.Method(
-                typeof(Pawn_EquipmentTracker),
-                nameof(Pawn_EquipmentTracker.MakeRoomFor),
-                new[] { typeof(ThingWithComps), typeof(ThingWithComps).MakeByRefType() });
-        }
-
-        private static bool Prefix(Pawn_EquipmentTracker __instance, ThingWithComps eq, ref ThingWithComps dropped)
-        {
-            if (!ServoArmUtility.HasServoArm(__instance.pawn) || !ServoArmUtility.IsSupportedWeapon(eq))
-            {
-                return true;
-            }
-
-            ServoArmUtility.MakeRoom(__instance, eq, out dropped);
-            if (dropped != null)
-            {
-                dropped.SetForbidden(value: false);
-            }
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(Pawn_EquipmentTracker), nameof(Pawn_EquipmentTracker.MakeRoomFor), new[] { typeof(ThingWithComps) })]
-    internal static class Patch_MakeRoomForSingleArgument
-    {
-        private static bool Prefix(Pawn_EquipmentTracker __instance, ThingWithComps eq)
-        {
-            if (!ServoArmUtility.HasServoArm(__instance.pawn) || !ServoArmUtility.IsSupportedWeapon(eq))
-            {
-                return true;
-            }
-
-            if (ServoArmUtility.MakeRoom(__instance, eq, out ThingWithComps dropped) && dropped != null)
-            {
-                dropped.SetForbidden(value: false);
-            }
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(Pawn_EquipmentTracker), nameof(Pawn_EquipmentTracker.AddEquipment))]
-    internal static class Patch_AddEquipment
-    {
-        private static bool Prefix(Pawn_EquipmentTracker __instance, ThingWithComps newEq)
-        {
-            if (!ServoArmUtility.HasServoArm(__instance.pawn) || !ServoArmUtility.IsSupportedWeapon(newEq))
-            {
-                return true;
-            }
-
-            if (!ServoArmUtility.MakeRoom(__instance, newEq, out ThingWithComps dropped))
-            {
-                if (__instance.pawn.inventory != null)
-                {
-                    __instance.pawn.inventory.innerContainer.TryAddOrTransfer(newEq);
-                }
-                return false;
-            }
-
-            if (dropped != null)
-            {
-                dropped.SetForbidden(value: false);
-            }
-
-            if (__instance.GetDirectlyHeldThings().TryAdd(newEq) && newEq.def.equipmentType == EquipmentType.Primary)
-            {
-                __instance.pawn.mindState.droppedWeapon = null;
-            }
             return false;
         }
     }

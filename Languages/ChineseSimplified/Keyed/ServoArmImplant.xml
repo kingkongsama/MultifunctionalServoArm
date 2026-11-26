@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <ServoArmImplant.CapacityFull>伺服臂的五个武器接口已满。近战和远程武器可任意搭配，总数不超过五把。</ServoArmImplant.CapacityFull>
+  <ServoArmImplant.Manage>伺服臂装备</ServoArmImplant.Manage>
+  <ServoArmImplant.ManageDesc>管理多功能伺服臂的四个独立武器槽。</ServoArmImplant.ManageDesc>
+  <ServoArmImplant.WindowTitle>{0}的伺服臂装备</ServoArmImplant.WindowTitle>
+  <ServoArmImplant.SlotUpperLeft>左上伺服臂</ServoArmImplant.SlotUpperLeft>
+  <ServoArmImplant.SlotUpperRight>右上伺服臂</ServoArmImplant.SlotUpperRight>
+  <ServoArmImplant.SlotLowerLeft>左下伺服臂</ServoArmImplant.SlotLowerLeft>
+  <ServoArmImplant.SlotLowerRight>右下伺服臂</ServoArmImplant.SlotLowerRight>
+  <ServoArmImplant.Empty>空</ServoArmImplant.Empty>
+  <ServoArmImplant.Equip>装备</ServoArmImplant.Equip>
+  <ServoArmImplant.Replace>替换</ServoArmImplant.Replace>
+  <ServoArmImplant.Unequip>卸下</ServoArmImplant.Unequip>
+  <ServoArmImplant.SourceHand>主手</ServoArmImplant.SourceHand>
+  <ServoArmImplant.SourceInventory>物品栏</ServoArmImplant.SourceInventory>
+  <ServoArmImplant.SourceServo>其他伺服臂</ServoArmImplant.SourceServo>
+  <ServoArmImplant.EquipOption>{0}（{1}）</ServoArmImplant.EquipOption>
+  <ServoArmImplant.NoWeapons>主手、物品栏和其他伺服臂中没有可用武器。</ServoArmImplant.NoWeapons>
+  <ServoArmImplant.EquipFailed>无法将该武器装备到伺服臂。</ServoArmImplant.EquipFailed>
 </LanguageData>

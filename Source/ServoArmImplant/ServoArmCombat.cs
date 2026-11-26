@@ -17,10 +17,13 @@ namespace ServoArmImplant
         private Job activeAttackJob;
         private LocalTargetInfo sharedTarget = LocalTargetInfo.Invalid;
         private ThingWithComps leadWeapon;
+        private bool fireIdleClean;
 
         public override void CompPostTick(ref float severityAdjustment)
         {
             base.CompPostTick(ref severityAdjustment);
+            TickServoEquipment();
+            EnsureEquipmentCache();
             TickAuxiliaryFire();
             TickAuxiliaryMelee();
         }
@@ -28,10 +31,15 @@ namespace ServoArmImplant
         public override void CompExposeData()
         {
             base.CompExposeData();
+            ExposeEquipmentData();
             ExposeMeleeData();
             Scribe_Collections.Look(ref fireStates, "servoWeaponFireStates", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
+                ServoArmUtility.RegisterServoArmComp(Pawn, this);
+                equipmentCacheReady = false;
+                fireStatesDirty = meleeStatesDirty = true;
+                fireIdleClean = meleeIdleClean = false;
                 fireStates ??= new List<ServoWeaponFireState>();
                 // Equipment Verbs are loaded independently. Reattach the auxiliary callbacks
                 // before the first vanilla equipment tick can advance a saved burst.
@@ -54,6 +62,7 @@ namespace ServoArmImplant
             activeAttackJob = Pawn.CurJob;
             sharedTarget = target;
             leadWeapon = verb.EquipmentSource;
+            fireIdleClean = false;
         }
 
         internal void StopAuxiliaryFire()
@@ -86,6 +95,16 @@ namespace ServoArmImplant
                 && !stanceVerb.IsMeleeAttack && stanceVerb.EquipmentSource.def.IsRangedWeapon)
                 NotifyLeadAttack(stanceVerb, stance.focusTarg);
 
+            if (activeAttackJob == null)
+            {
+                // A loaded auxiliary burst may have no surviving lead stance. Stop it once
+                // before entering the allocation-free idle path.
+                if (!fireIdleClean)
+                    foreach (ServoWeaponFireState state in fireStates) state?.Stop();
+                fireIdleClean = true;
+                return;
+            }
+
             bool sameAttackJob = activeAttackJob != null && pawn.CurJob == activeAttackJob;
             bool closeTarget = sharedTarget.IsValid
                 && pawn.Position.AdjacentTo8WayOrInside(sharedTarget.Cell);
@@ -94,12 +113,11 @@ namespace ServoArmImplant
                     && sharedTarget.Thing.Map == pawn.Map
                     && !(sharedTarget.Thing is Pawn victim && (victim.Dead
                         || victim.Downed && pawn.CurJob?.def != JobDefOf.AttackStatic))));
-            bool mayFire = pawn.stances?.stunner.Stunned != true
-                && !pawn.WorkTagIsDisabled(WorkTags.Violent)
-                && !pawn.WorkTagIsDisabled(WorkTags.Shooting)
+            bool hasRangedAttack = sameAttackJob && validTarget && !closeTarget
+                && pawn.pather?.Moving != true && stanceVerb?.IsMeleeAttack != true
+                && pawn.stances?.stunner.Stunned != true
+                && !pawn.WorkTagIsDisabled(WorkTags.Violent | WorkTags.Shooting)
                 && (pawn.CurJob?.def != JobDefOf.Wait_Combat || pawn.drafter?.FireAtWill != false);
-            bool hasRangedAttack = sameAttackJob && validTarget && mayFire && !closeTarget
-                && pawn.pather?.Moving != true && stanceVerb?.IsMeleeAttack != true;
 
             for (int i = 0; i < fireStates.Count; i++)
             {
@@ -119,8 +137,9 @@ namespace ServoArmImplant
 
         private void SyncFireStates(Pawn pawn)
         {
+            if (!fireStatesDirty) return;
             fireStates ??= new List<ServoWeaponFireState>();
-            List<ThingWithComps> equipment = pawn.equipment.AllEquipmentListForReading;
+            List<ThingWithComps> equipment = cachedWeapons;
             for (int i = fireStates.Count - 1; i >= 0; i--)
             {
                 ServoWeaponFireState state = fireStates[i];
@@ -136,9 +155,13 @@ namespace ServoArmImplant
             for (int i = 0; i < equipment.Count; i++)
             {
                 ThingWithComps weapon = equipment[i];
-                if (weapon.def.IsRangedWeapon && !fireStates.Exists(s => s.Weapon == weapon))
-                    fireStates.Add(new ServoWeaponFireState(weapon));
+                if (!weapon.def.IsRangedWeapon) continue;
+                bool exists = false;
+                for (int j = 0; j < fireStates.Count; j++)
+                    if (fireStates[j].Weapon == weapon) { exists = true; break; }
+                if (!exists) fireStates.Add(new ServoWeaponFireState(weapon));
             }
+            fireStatesDirty = false;
         }
     }
 
@@ -173,6 +196,10 @@ namespace ServoArmImplant
             // Every equipped Verb already advances once in EquipmentTrackerTick / CompEquippable.
             // Only advance the independent warmup here; never double-tick a burst.
             if (verb.state == VerbState.Bursting) return;
+            int ticks = Find.TickManager.TicksGame;
+            // After a shot, warmup remains untouched throughout cooldown. Defer LOS until
+            // it can advance. Keep the zero-warmup retry path's visibility/reset behavior.
+            if (ticks < nextFireTick && warmupTicksLeft > 0) return;
             if (!target.IsValid || verb.ApparelPreventsShooting()
                 || !verb.CanHitTargetFrom(pawn.Position, target))
             {
@@ -186,7 +213,6 @@ namespace ServoArmImplant
                 warmupTicksLeft = WarmupTicks(pawn);
             }
 
-            int ticks = Find.TickManager.TicksGame;
             if (!AdvanceWarmup(ticks)) return;
 
             StartingAuxiliaryCast = true;
@@ -287,7 +313,8 @@ namespace ServoArmImplant
                 runtimeRegistered = true;
                 auxiliaryActive = true;
             }
-            if (verb != null) verb.castCompleteCallback = castCompleteCallback;
+            if (verb != null && verb.castCompleteCallback != castCompleteCallback)
+                verb.castCompleteCallback = castCompleteCallback;
         }
 
         private void HandleCastComplete()

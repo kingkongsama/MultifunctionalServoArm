@@ -17,6 +17,8 @@ namespace ServoArmImplant
         private Job activeMeleeJob;
         private LocalTargetInfo meleeTarget = LocalTargetInfo.Invalid;
         private ThingWithComps leadMeleeWeapon;
+        private bool restoreMeleeStanceAfterLoad;
+        private bool meleeIdleClean;
 
         private void ExposeMeleeData()
         {
@@ -24,6 +26,7 @@ namespace ServoArmImplant
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 meleeStates ??= new List<ServoWeaponMeleeState>();
+                restoreMeleeStanceAfterLoad = true;
                 foreach (ServoWeaponMeleeState state in meleeStates) state?.RestoreAfterLoad(Pawn);
             }
         }
@@ -48,27 +51,54 @@ namespace ServoArmImplant
             activeMeleeJob = Pawn.CurJob;
             meleeTarget = target;
             leadMeleeWeapon = verb.EquipmentSource;
+            meleeIdleClean = false;
         }
 
         internal bool TryGetMeleeAnimation(ThingWithComps weapon, out float angle, out float offset)
         {
             angle = offset = 0f;
-            ServoWeaponMeleeState state = meleeStates?.Find(s => s?.Weapon == weapon);
+            ServoWeaponMeleeState state = FindMeleeState(weapon);
             return state != null && state.TryAnimation(Find.TickManager.TicksGame, out angle, out offset);
         }
 
         private ServoWeaponMeleeState GetMeleeState(ThingWithComps weapon)
         {
-            if (!ServoArmUtility.IsSupportedWeapon(weapon) || Pawn?.equipment?.Contains(weapon) != true)
+            if (!ServoArmUtility.IsSupportedWeapon(weapon) || !ContainsWeapon(weapon))
                 return null;
             meleeStates ??= new List<ServoWeaponMeleeState>();
-            ServoWeaponMeleeState state = meleeStates.Find(s => s?.Weapon == weapon);
+            ServoWeaponMeleeState state = FindMeleeState(weapon);
             if (state == null)
             {
                 state = new ServoWeaponMeleeState(weapon);
                 meleeStates.Add(state);
             }
             return state;
+        }
+
+        private ServoWeaponMeleeState FindMeleeState(ThingWithComps weapon)
+        {
+            if (meleeStates != null)
+                for (int i = 0; i < meleeStates.Count; i++)
+                    if (meleeStates[i]?.Weapon == weapon) return meleeStates[i];
+            return null;
+        }
+
+        private void SyncMeleeStates()
+        {
+            if (!meleeStatesDirty) return;
+            meleeStates ??= new List<ServoWeaponMeleeState>();
+            for (int i = meleeStates.Count - 1; i >= 0; i--)
+            {
+                ServoWeaponMeleeState state = meleeStates[i];
+                if (state?.Weapon == null || !cachedWeapons.Contains(state.Weapon))
+                {
+                    state?.Stop();
+                    meleeStates.RemoveAt(i);
+                }
+            }
+            for (int i = 0; i < cachedWeapons.Count; i++)
+                GetMeleeState(cachedWeapons[i]);
+            meleeStatesDirty = false;
         }
 
         private void TickAuxiliaryMelee()
@@ -80,43 +110,55 @@ namespace ServoArmImplant
                 return;
             }
 
-            meleeStates ??= new List<ServoWeaponMeleeState>();
-            for (int i = meleeStates.Count - 1; i >= 0; i--)
-            {
-                ServoWeaponMeleeState state = meleeStates[i];
-                if (state?.Weapon == null || state.Weapon.Destroyed || !pawn.equipment.Contains(state.Weapon))
-                {
-                    state?.Stop();
-                    meleeStates.RemoveAt(i);
-                }
-            }
-            foreach (ThingWithComps weapon in pawn.equipment.AllEquipmentListForReading)
-                GetMeleeState(weapon);
+            SyncMeleeStates();
 
             // Reconstruct the active target from vanilla's saved stance, without restarting
             // a lead weapon's cooldown on every tick.
             Stance_Busy stance = pawn.stances?.curStance as Stance_Busy;
-            if (stance?.verb?.IsMeleeAttack == true && stance.focusTarg.HasThing)
+            if (restoreMeleeStanceAfterLoad && stance?.verb?.IsMeleeAttack == true && stance.focusTarg.HasThing)
             {
                 AdoptMeleeTarget(stance.verb, stance.focusTarg);
-                if (leadMeleeWeapon != null)
-                    GetMeleeState(leadMeleeWeapon)?.ObserveLeadStance(stance);
             }
+            restoreMeleeStanceAfterLoad = false;
+            if (activeMeleeJob == null)
+            {
+                if (!meleeIdleClean)
+                    foreach (ServoWeaponMeleeState state in meleeStates) state?.Stop();
+                meleeIdleClean = true;
+                return;
+            }
+            if (activeMeleeJob != null && pawn.CurJob == activeMeleeJob
+                && stance?.verb?.IsMeleeAttack == true && stance.verb.EquipmentSource == leadMeleeWeapon)
+                GetMeleeState(leadMeleeWeapon)?.ObserveLeadStance(stance);
 
             bool allowed = activeMeleeJob != null && pawn.CurJob == activeMeleeJob
                 && pawn.stances?.stunner.Stunned != true && pawn.pather?.Moving != true
                 && !pawn.WorkTagIsDisabled(WorkTags.Violent)
                 && pawn.MentalStateDef != MentalStateDefOf.SocialFighting
-                && stance?.verb?.IsMeleeAttack != false;
+                && (stance == null || stance.verb?.IsMeleeAttack == true);
             bool targetInReach = ServoMeleeRuntime.ValidContactTarget(pawn, meleeTarget);
-            foreach (ServoWeaponMeleeState state in meleeStates)
+            if (allowed && targetInReach)
             {
-                if (state.Weapon == leadMeleeWeapon) continue;
-                // Revalidate after every hit: an earlier weapon can kill/down the victim.
-                if (allowed && targetInReach && ServoMeleeRuntime.ValidContactTarget(pawn, meleeTarget))
-                    state.Tick(pawn, meleeTarget);
-                else
-                    state.Stop();
+                int now = Find.TickManager.TicksGame;
+                bool revalidateTarget = false;
+                foreach (ServoWeaponMeleeState state in meleeStates)
+                {
+                    if (state.Weapon == leadMeleeWeapon || !state.Ready(now)) continue;
+                    // Only a weapon that actually started a cast can have changed the victim.
+                    // Cooldown states therefore do no target/map/health work.
+                    if (revalidateTarget)
+                    {
+                        targetInReach = pawn.CurJob == activeMeleeJob
+                            && ServoMeleeRuntime.ValidContactTarget(pawn, meleeTarget);
+                        if (!targetInReach) break;
+                    }
+                    revalidateTarget = state.TickReady(pawn, meleeTarget, now);
+                }
+            }
+            else
+            {
+                foreach (ServoWeaponMeleeState state in meleeStates)
+                    if (state.Weapon != leadMeleeWeapon) state.Stop();
             }
             if (!allowed || !targetInReach)
             {
@@ -138,6 +180,24 @@ namespace ServoArmImplant
 
     public sealed class ServoWeaponMeleeState : IExposable
     {
+        // Separate scratch buffers for nested selections (modded stat/verb callbacks can
+        // reenter selection). Return them in finally and never retain pawns or targets.
+        [ThreadStatic] private static MeleeSelectionBuffer freeSelectionBuffers;
+
+        private sealed class MeleeSelectionBuffer
+        {
+            internal readonly List<Verb> Usable = new List<Verb>(8);
+            internal readonly List<VerbEntry> Entries = new List<VerbEntry>(8);
+            internal readonly List<float> InitialWeights = new List<float>(8);
+            internal readonly List<VerbSelectionCategory> Categories = new List<VerbSelectionCategory>(8);
+            internal readonly Func<VerbEntry, float> Weight;
+            internal Thing Target;
+            internal MeleeSelectionBuffer Next;
+
+            internal MeleeSelectionBuffer() { Weight = SelectionWeight; }
+            private float SelectionWeight(VerbEntry entry) => entry.GetSelectionWeight(Target);
+        }
+
         private ThingWithComps weapon;
         private int nextMeleeTick;
         private int lastSwingTick = -99999;
@@ -146,6 +206,7 @@ namespace ServoArmImplant
         private Verb activeVerb;
         private Action previousCallback;
         private Action completionCallback;
+        private static bool? useCompatibilityWeightPath;
 
         public ServoWeaponMeleeState() { }
         internal ServoWeaponMeleeState(ThingWithComps weapon) { this.weapon = weapon; }
@@ -156,8 +217,15 @@ namespace ServoArmImplant
         {
             int now = Find.TickManager.TicksGame;
             if (!Ready(now) || !ServoMeleeRuntime.ValidContactTarget(pawn, target)) return;
+            TickReady(pawn, target, now);
+        }
+
+        // The scheduler has already checked contact and cooldown. Return true only when a
+        // cast started, so the next ready weapon knows that the victim may have changed.
+        internal bool TickReady(Pawn pawn, LocalTargetInfo target, int now)
+        {
             Verb verb = SelectVerb(weapon, pawn, target.Thing);
-            if (verb == null || !verb.CanHitTargetFrom(pawn.Position, target)) return;
+            if (verb == null || !verb.CanHitTargetFrom(pawn.Position, target)) return false;
 
             int cooldown = Math.Max(1, verb.verbProps.AdjustedCooldownTicks(verb, pawn));
             // All maneuvers on this weapon share this timer, including misses and dodges.
@@ -170,6 +238,7 @@ namespace ServoArmImplant
                 {
                     RecordSwing(pawn, target, verb, now, cooldown);
                     swingAimAngle = aim;
+                    return true;
                 }
                 else
                     nextMeleeTick = Math.Max(nextMeleeTick, now + 10);
@@ -178,27 +247,98 @@ namespace ServoArmImplant
             {
                 if (activeVerb?.state != VerbState.Bursting) Detach();
             }
+            return false;
         }
 
         internal static Verb SelectVerb(ThingWithComps weapon, Pawn pawn, Thing target)
         {
             List<Verb> verbs = weapon?.GetComp<CompEquippable>()?.AllVerbs;
             if (verbs == null) return null;
-            List<Verb> usable = new List<Verb>();
-            foreach (Verb verb in verbs)
-                if (verb.IsMeleeAttack && verb.IsStillUsableBy(pawn) && verb.IsUsableOn(target))
-                    usable.Add(verb);
-            if (usable.Count == 0) return null;
-            if (usable.Count == 1 || target == null) return usable[0];
+            if (target == null)
+            {
+                foreach (Verb verb in verbs)
+                    if (verb.IsMeleeAttack && verb.IsStillUsableBy(pawn) && verb.IsUsableOn(null)) return verb;
+                return null;
+            }
+            MeleeSelectionBuffer buffer = freeSelectionBuffers;
+            if (buffer == null) buffer = new MeleeSelectionBuffer();
+            else freeSelectionBuffers = buffer.Next;
+            buffer.Next = null;
+            buffer.Target = target;
+            try
+            {
+                List<Verb> usable = buffer.Usable;
+                foreach (Verb verb in verbs)
+                    if (verb.IsMeleeAttack && verb.IsStillUsableBy(pawn) && verb.IsUsableOn(target))
+                        usable.Add(verb);
+                if (usable.Count == 0) return null;
+                if (usable.Count == 1) return usable[0];
 
-            // Apply vanilla's maneuver weights within this one weapon. Never run all tools
-            // at once: a blade's stab, cut and handle are alternative attacks.
-            float highest = 0f;
-            foreach (Verb verb in usable) highest = Math.Max(highest, VerbUtility.InitialVerbWeight(verb, pawn));
-            List<VerbEntry> entries = new List<VerbEntry>();
-            foreach (Verb verb in usable) entries.Add(new VerbEntry(verb, pawn, usable, highest));
-            return entries.TryRandomElementByWeight(e => e.GetSelectionWeight(target), out VerbEntry selected)
-                ? selected.verb : null;
+                List<VerbEntry> entries = buffer.Entries;
+                if (UseCompatibilityWeightPath())
+                {
+                    float highest = 0f;
+                    foreach (Verb verb in usable)
+                        highest = Math.Max(highest, VerbUtility.InitialVerbWeight(verb, pawn));
+                    foreach (Verb verb in usable) entries.Add(new VerbEntry(verb, pawn, usable, highest));
+                }
+                else
+                {
+                    // This is the 1.7 Pawn_MeleeVerbs algorithm: calculate each dynamic
+                    // initial weight once, classify once, then construct final weights.
+                    List<float> weights = buffer.InitialWeights;
+                    float highest = 0f;
+                    foreach (Verb verb in usable)
+                    {
+                        float weight = VerbUtility.InitialVerbWeight(verb, pawn);
+                        weights.Add(weight);
+                        if (weight > highest) highest = weight;
+                    }
+                    List<VerbSelectionCategory> categories = buffer.Categories;
+                    int bestCount = 0;
+                    int midCount = 0;
+                    for (int i = 0; i < weights.Count; i++)
+                    {
+                        VerbSelectionCategory category =
+                            VerbUtility.SelectionCategoryForWeight(weights[i], highest);
+                        categories.Add(category);
+                        if (category == VerbSelectionCategory.Best) bestCount++;
+                        else if (category == VerbSelectionCategory.Mid) midCount++;
+                    }
+                    for (int i = 0; i < usable.Count; i++)
+                    {
+                        VerbSelectionCategory category = categories[i];
+                        int count = category == VerbSelectionCategory.Best ? bestCount : midCount;
+                        entries.Add(new VerbEntry(usable[i],
+                            VerbUtility.FinalSelectionWeightFor(category, count)));
+                    }
+                }
+                return entries.TryRandomElementByWeight(buffer.Weight, out VerbEntry selected) ? selected.verb : null;
+            }
+            finally
+            {
+                buffer.Target = null;
+                buffer.Usable.Clear();
+                buffer.Entries.Clear();
+                buffer.InitialWeights.Clear();
+                buffer.Categories.Clear();
+                buffer.Next = freeSelectionBuffers;
+                freeSelectionBuffers = buffer;
+            }
+        }
+
+        private static bool UseCompatibilityWeightPath()
+        {
+            if (!useCompatibilityWeightPath.HasValue)
+            {
+                MethodInfo finalWeight = AccessTools.Method(typeof(VerbUtility),
+                    nameof(VerbUtility.FinalSelectionWeight));
+                MethodInfo getCategory = AccessTools.Method(typeof(VerbUtility),
+                    nameof(VerbUtility.GetSelectionCategory));
+                useCompatibilityWeightPath = Harmony.GetPatchInfo(finalWeight) != null
+                    || Harmony.GetPatchInfo(getCategory) != null;
+            }
+            return useCompatibilityWeightPath.Value;
         }
 
         internal void RecordSwing(Pawn pawn, LocalTargetInfo target, Verb verb, int now, int cooldown)
@@ -241,7 +381,7 @@ namespace ServoArmImplant
             Detach();
             activeVerb = verb;
             previousCallback = verb.castCompleteCallback;
-            completionCallback = Completed;
+            completionCallback ??= Completed;
             verb.castCompleteCallback = completionCallback;
             ServoMeleeRuntime.Register(verb, this);
         }
@@ -261,7 +401,7 @@ namespace ServoArmImplant
             if (activeVerb.castCompleteCallback == completionCallback)
                 activeVerb.castCompleteCallback = previousCallback;
             activeVerb = null;
-            previousCallback = completionCallback = null;
+            previousCallback = null;
         }
 
         internal void Stop()
@@ -316,7 +456,9 @@ namespace ServoArmImplant
 
         internal static bool ValidContactTarget(Pawn pawn, LocalTargetInfo target)
         {
-            if (pawn == null || !pawn.Spawned || !target.HasThing || target.Thing.Destroyed || !target.Thing.Spawned
+            if (pawn == null || !pawn.Spawned || pawn.Dead || pawn.Downed
+                || pawn.stances?.stunner.Stunned == true
+                || !target.HasThing || target.Thing.Destroyed || !target.Thing.Spawned
                 || target.Thing.Map != pawn.Map || !pawn.Position.AdjacentTo8WayOrInside(target.Cell)) return false;
             if (target.Thing is Pawn victim && (victim.Dead
                 || victim.Downed && pawn.CurJob?.killIncappedTarget != true)) return false;
@@ -373,13 +515,15 @@ namespace ServoArmImplant
     [HarmonyPatch(typeof(Pawn_MeleeVerbs), nameof(Pawn_MeleeVerbs.TryGetMeleeVerb))]
     internal static class Patch_ServoHandMeleeVerb
     {
-        private static void Postfix(Pawn_MeleeVerbs __instance, Thing target, ref Verb __result)
+        private static bool Prefix(Pawn_MeleeVerbs __instance, Thing target, ref Verb __result)
         {
             Pawn pawn = __instance.Pawn;
-            if (!ServoArmUtility.HasServoArm(pawn) || pawn.MentalStateDef == MentalStateDefOf.SocialFighting) return;
+            if (!ServoArmUtility.HasServoArm(pawn) || pawn.MentalStateDef == MentalStateDefOf.SocialFighting) return true;
             ThingWithComps hand = ServoArmUtility.HandWeapon(pawn);
             Verb verb = ServoWeaponMeleeState.SelectVerb(hand, pawn, target);
-            if (verb != null) __result = verb;
+            if (verb == null) return true;
+            __result = verb;
+            return false;
         }
     }
 }

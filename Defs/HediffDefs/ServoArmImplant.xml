@@ -2,9 +2,9 @@
 <Defs>
   <HediffDef ParentName="ImplantHediffBase">
     <defName>ServoArmImplantHediff</defName>
-    <label>servo arm implant</label>
-    <labelNoun>a servo arm implant</labelNoun>
-    <description>A servo arm system installed in the torso. Its five interfaces support any mix of ranged and melee weapons. Usable ranged weapons fire in parallel at distance, each with its own warmup and cooldown. In close combat, all equipped weapons participate in original melee attack selection.</description>
+    <label>multifunctional servo arm</label>
+    <labelNoun>a multifunctional servo arm</labelNoun>
+    <description>A multifunctional servo arm system installed in the torso. Its five interfaces support any mix of ranged and melee weapons. Usable ranged weapons fire in parallel at distance, each with its own warmup and cooldown. In contact combat, weapons swing independently using their original melee attacks, hit chances, damage and cooldowns.</description>
     <descriptionHyperlinks>
       <ThingDef>ServoArmImplant</ThingDef>
     </descriptionHyperlinks>
@@ -27,13 +27,13 @@
 
   <RecipeDef ParentName="SurgeryInstallImplantBase">
     <defName>InstallServoArmImplant</defName>
-    <label>install servo arm implant</label>
-    <description>Install a servo arm implant in the torso.</description>
+    <label>install multifunctional servo arm</label>
+    <description>Install a multifunctional servo arm in the torso.</description>
     <descriptionHyperlinks>
       <ThingDef>ServoArmImplant</ThingDef>
       <HediffDef>ServoArmImplantHediff</HediffDef>
     </descriptionHyperlinks>
-    <jobString>Installing servo arm implant.</jobString>
+    <jobString>Installing multifunctional servo arm.</jobString>
     <ingredients>
       <li>
         <filter>
@@ -57,9 +57,9 @@
 
   <RecipeDef ParentName="SurgeryRemoveImplantBase">
     <defName>RemoveServoArmImplant</defName>
-    <label>remove servo arm implant</label>
-    <description>Remove the servo arm implant from the torso.</description>
-    <jobString>Removing servo arm implant.</jobString>
+    <label>remove multifunctional servo arm</label>
+    <description>Remove the multifunctional servo arm from the torso.</description>
+    <jobString>Removing multifunctional servo arm.</jobString>
     <removesHediff>ServoArmImplantHediff</removesHediff>
     <skillRequirements>
       <li>

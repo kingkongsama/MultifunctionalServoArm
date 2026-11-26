@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
-  <MakeServoArmImplant.label>制造伺服臂植入物</MakeServoArmImplant.label>
-  <MakeServoArmImplant.description>制造一组用于植入小人躯体的伺服臂。</MakeServoArmImplant.description>
-  <MakeServoArmImplant.jobString>制造伺服臂植入物。</MakeServoArmImplant.jobString>
-  <InstallServoArmImplant.label>植入伺服臂植入物</InstallServoArmImplant.label>
-  <InstallServoArmImplant.description>将伺服臂植入物安装到躯体。</InstallServoArmImplant.description>
-  <InstallServoArmImplant.jobString>正在植入伺服臂植入物。</InstallServoArmImplant.jobString>
-  <RemoveServoArmImplant.label>移除伺服臂植入物</RemoveServoArmImplant.label>
-  <RemoveServoArmImplant.description>从躯体中移除伺服臂植入物。</RemoveServoArmImplant.description>
-  <RemoveServoArmImplant.jobString>正在移除伺服臂植入物。</RemoveServoArmImplant.jobString>
+  <MakeServoArmImplant.label>制造多功能伺服臂</MakeServoArmImplant.label>
+  <MakeServoArmImplant.description>制造一组用于植入小人躯体的多功能伺服臂。</MakeServoArmImplant.description>
+  <MakeServoArmImplant.jobString>制造多功能伺服臂。</MakeServoArmImplant.jobString>
+  <InstallServoArmImplant.label>安装多功能伺服臂</InstallServoArmImplant.label>
+  <InstallServoArmImplant.description>将多功能伺服臂安装到躯体。</InstallServoArmImplant.description>
+  <InstallServoArmImplant.jobString>正在安装多功能伺服臂。</InstallServoArmImplant.jobString>
+  <RemoveServoArmImplant.label>移除多功能伺服臂</RemoveServoArmImplant.label>
+  <RemoveServoArmImplant.description>从躯体中移除多功能伺服臂。</RemoveServoArmImplant.description>
+  <RemoveServoArmImplant.jobString>正在移除多功能伺服臂。</RemoveServoArmImplant.jobString>
 </LanguageData>

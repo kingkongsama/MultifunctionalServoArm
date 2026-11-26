@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <ServoArmImplant.CapacityFull>All five servo arm weapon interfaces are full. Any mix of ranged and melee weapons is allowed, up to five in total.</ServoArmImplant.CapacityFull>
+  <ServoArmImplant.Manage>Servo arm equipment</ServoArmImplant.Manage>
+  <ServoArmImplant.ManageDesc>Manage the multifunctional servo arm's four independent weapon slots.</ServoArmImplant.ManageDesc>
+  <ServoArmImplant.WindowTitle>{0}'s servo arm equipment</ServoArmImplant.WindowTitle>
+  <ServoArmImplant.SlotUpperLeft>Upper-left arm</ServoArmImplant.SlotUpperLeft>
+  <ServoArmImplant.SlotUpperRight>Upper-right arm</ServoArmImplant.SlotUpperRight>
+  <ServoArmImplant.SlotLowerLeft>Lower-left arm</ServoArmImplant.SlotLowerLeft>
+  <ServoArmImplant.SlotLowerRight>Lower-right arm</ServoArmImplant.SlotLowerRight>
+  <ServoArmImplant.Empty>Empty</ServoArmImplant.Empty>
+  <ServoArmImplant.Equip>Equip</ServoArmImplant.Equip>
+  <ServoArmImplant.Replace>Replace</ServoArmImplant.Replace>
+  <ServoArmImplant.Unequip>Unequip</ServoArmImplant.Unequip>
+  <ServoArmImplant.SourceHand>primary weapon</ServoArmImplant.SourceHand>
+  <ServoArmImplant.SourceInventory>inventory</ServoArmImplant.SourceInventory>
+  <ServoArmImplant.SourceServo>another servo arm</ServoArmImplant.SourceServo>
+  <ServoArmImplant.EquipOption>{0} ({1})</ServoArmImplant.EquipOption>
+  <ServoArmImplant.NoWeapons>No available weapons are in the primary slot, inventory, or other servo arms.</ServoArmImplant.NoWeapons>
+  <ServoArmImplant.EquipFailed>Could not equip that weapon on the servo arm.</ServoArmImplant.EquipFailed>
 </LanguageData>

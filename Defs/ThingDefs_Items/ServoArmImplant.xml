@@ -2,7 +2,7 @@
 <Defs>
   <ThingDef ParentName="ResourceBase">
     <defName>ServoArmImplant</defName>
-    <label>servo arm implant</label>
+    <label>multifunctional servo arm</label>
     <description>A set of miniature servo arms installed in the torso. Its five weapon interfaces support any mix of ranged and melee weapons, preserving each weapon's original attacks.</description>
     <graphicData>
       <texPath>Things/Item/ProstheticArm/BionicArm</texPath>
@@ -24,13 +24,14 @@
 
   <RecipeDef>
     <defName>MakeServoArmImplant</defName>
-    <label>make servo arm implant</label>
-    <description>Make a servo arm implant for installation in a pawn's torso.</description>
-    <jobString>Making servo arm implant.</jobString>
+    <label>make multifunctional servo arm</label>
+    <description>Make a multifunctional servo arm for installation in a pawn's torso.</description>
+    <jobString>Making multifunctional servo arm.</jobString>
     <workAmount>12000</workAmount>
     <workSkill>Crafting</workSkill>
     <effectWorking>Smith</effectWorking>
     <soundWorking>Recipe_Smith</soundWorking>
+    <researchPrerequisite>Bionics</researchPrerequisite>
     <recipeUsers>
       <li>FabricationBench</li>
     </recipeUsers>
