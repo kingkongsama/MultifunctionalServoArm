@@ -2,6 +2,10 @@
 
 RimWorld 1.7.5005 mod. Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077).
 
+<img width="652" height="413" alt="4e9123dc-0da0-4a99-bf1e-0e549c7d6918" src="https://github.com/user-attachments/assets/bf35a8e3-cbde-409d-940a-ab90b0a65f45" />
+
+
+
 ## 中文
 
 新增可植入躯体的多功能伺服臂，完成“仿生学”研究后可在高级制作台制作，安装手术需要医疗 5 级。植入后，小人拥有原手持接口和四个伺服爪，共五个武器槽，近战、远程武器可任意搭配。
