@@ -5,7 +5,7 @@
     <label>multifunctional servo arm</label>
     <description>A set of miniature servo arms installed in the torso. Its five weapon interfaces support any mix of ranged and melee weapons, preserving each weapon's original attacks.</description>
     <graphicData>
-      <texPath>Things/Item/ProstheticArm/BionicArm</texPath>
+      <texPath>Things/Item/Health/HealthItem</texPath>
       <graphicClass>Graphic_Single</graphicClass>
       <drawSize>0.85</drawSize>
     </graphicData>

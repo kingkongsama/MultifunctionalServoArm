@@ -48,10 +48,7 @@
     <appliedOnFixedBodyParts><li>Torso</li></appliedOnFixedBodyParts>
     <addsHediff>ServoArmImplantHediff</addsHediff>
     <skillRequirements>
-      <li>
-        <skill>Medicine</skill>
-        <minLevel>5</minLevel>
-      </li>
+      <Medicine>5</Medicine>
     </skillRequirements>
   </RecipeDef>
 
@@ -62,10 +59,7 @@
     <jobString>Removing multifunctional servo arm.</jobString>
     <removesHediff>ServoArmImplantHediff</removesHediff>
     <skillRequirements>
-      <li>
-        <skill>Medicine</skill>
-        <minLevel>5</minLevel>
-      </li>
+      <Medicine>5</Medicine>
     </skillRequirements>
   </RecipeDef>
 </Defs>
