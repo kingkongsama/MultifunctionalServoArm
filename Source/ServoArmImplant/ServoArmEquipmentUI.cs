@@ -41,12 +41,12 @@ namespace ServoArmImplant
             }
             yield return manageEquipmentCommand;
 
-            EnsureServoSlots();
             bool showAttackGizmos = PawnAttackGizmoUtility.CanShowEquipmentGizmos();
             for (int i = 0; i < 4; i++)
             {
                 ThingWithComps weapon = ServoWeaponAt(i);
-                CompEquippable equippable = weapon?.GetComp<CompEquippable>();
+                if (weapon?.def.IsRangedWeapon != true || ServoAutoFireEnabled(i)) continue;
+                CompEquippable equippable = weapon.GetComp<CompEquippable>();
                 if (equippable == null) continue;
                 foreach (Gizmo gizmo in equippable.CompGetEquippedGizmosExtra())
                     yield return gizmo;
@@ -61,7 +61,7 @@ namespace ServoArmImplant
     {
         private readonly HediffComp_ServoArm comp;
 
-        public override Vector2 InitialSize => new Vector2(660f, 390f);
+        public override Vector2 InitialSize => new Vector2(750f, 390f);
 
         internal Dialog_ServoArmEquipment(HediffComp_ServoArm comp)
         {
@@ -107,13 +107,23 @@ namespace ServoArmImplant
 
             string equipLabel = (weapon == null
                 ? "ServoArmImplant.Equip" : "ServoArmImplant.Replace").Translate();
-            if (Widgets.ButtonText(new Rect(row.xMax - 178f, row.y + 11f, 82f, 36f), equipLabel))
+            if (Widgets.ButtonText(new Rect(row.xMax - 266f, row.y + 11f, 82f, 36f), equipLabel))
                 OpenEquipMenu(index);
 
             bool active = weapon != null;
-            if (Widgets.ButtonText(new Rect(row.xMax - 90f, row.y + 11f, 82f, 36f),
+            if (Widgets.ButtonText(new Rect(row.xMax - 178f, row.y + 11f, 82f, 36f),
                     "ServoArmImplant.Unequip".Translate(), active: active) && active)
                 comp.TryUnequipServoWeapon(index);
+
+            Rect autoRect = new Rect(row.xMax - 90f, row.y + 11f, 82f, 36f);
+            bool canAutoFire = weapon?.def.IsRangedWeapon == true;
+            bool autoFire = comp.ServoAutoFireEnabled(index);
+            string autoLabel = !canAutoFire ? "ServoArmImplant.AutoFire"
+                : autoFire ? "ServoArmImplant.AutoFireOn" : "ServoArmImplant.AutoFireOff";
+            if (Widgets.ButtonText(autoRect, autoLabel.Translate(), active: canAutoFire) && canAutoFire)
+                comp.SetServoAutoFire(index, !autoFire);
+            TooltipHandler.TipRegion(autoRect, (canAutoFire
+                ? "ServoArmImplant.AutoFireDesc" : "ServoArmImplant.AutoFireUnavailable").Translate());
 
             Text.Anchor = TextAnchor.UpperLeft;
         }

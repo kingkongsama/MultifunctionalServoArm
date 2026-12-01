@@ -129,9 +129,7 @@ namespace ServoArmImplant
 
             HediffComp_ServoArm comp = ServoArmUtility.GetServoArmComp(pawn);
             if (comp == null) return false;
-            comp.EnsureEquipmentCache();
-            var servoWeapons = comp.CachedServoWeapons;
-            int index = servoWeapons.IndexOf(weapon);
+            int index = comp.ServoWeaponSlot(weapon);
             if (index < 0 || index >= 4)
             {
                 return false;

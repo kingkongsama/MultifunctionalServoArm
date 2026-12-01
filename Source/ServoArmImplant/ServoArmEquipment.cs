@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HarmonyLib;
 using RimWorld;
 using Verse;
 
@@ -11,6 +12,7 @@ namespace ServoArmImplant
         private Pawn_EquipmentTracker servoSlot2;
         private Pawn_EquipmentTracker servoSlot3;
         private int equipmentStorageVersion = 1;
+        private int autoFireDisabledSlots;
 
         private readonly List<ThingWithComps> cachedWeapons = new List<ThingWithComps>(5);
         private readonly List<ThingWithComps> cachedServoWeapons = new List<ThingWithComps>(4);
@@ -27,6 +29,7 @@ namespace ServoArmImplant
             Scribe_Deep.Look(ref servoSlot2, "servoArmSlot2", Pawn);
             Scribe_Deep.Look(ref servoSlot3, "servoArmSlot3", Pawn);
             Scribe_Values.Look(ref equipmentStorageVersion, "servoArmEquipmentVersion", 0);
+            Scribe_Values.Look(ref autoFireDisabledSlots, "servoArmAutoFireDisabledSlots", 0);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 EnsureServoSlots();
@@ -67,6 +70,49 @@ namespace ServoArmImplant
             return SlotTracker(index)?.Primary;
         }
 
+        internal bool ServoAutoFireEnabled(int index)
+        {
+            return index >= 0 && index < 4 && (autoFireDisabledSlots & (1 << index)) == 0;
+        }
+
+        internal bool AllowsAutomaticFire(ThingWithComps weapon)
+        {
+            if (weapon == null) return false;
+            if (autoFireDisabledSlots == 0) return true;
+            int index = ServoWeaponSlot(weapon);
+            return index < 0 || ServoAutoFireEnabled(index);
+        }
+
+        internal int ServoWeaponSlot(ThingWithComps weapon)
+        {
+            if (!ServoArmUtility.IsSupportedWeapon(weapon) || weapon.Destroyed) return -1;
+            // Query live slot contents without refreshing all five cached weapons. This
+            // also observes transfers by other mods before the next equipment tick.
+            if (servoSlot0?.Primary == weapon) return 0;
+            if (servoSlot1?.Primary == weapon) return 1;
+            if (servoSlot2?.Primary == weapon) return 2;
+            if (servoSlot3?.Primary == weapon) return 3;
+            return -1;
+        }
+
+        internal void SetServoAutoFire(int index, bool enabled)
+        {
+            if (index < 0 || index >= 4 || ServoAutoFireEnabled(index) == enabled) return;
+            if (enabled) autoFireDisabledSlots &= ~(1 << index);
+            else autoFireDisabledSlots |= 1 << index;
+            if (enabled) return;
+            StopServoAutomaticFire(index);
+        }
+
+        private void StopServoAutomaticFire(int index)
+        {
+            EnsureEquipmentCache();
+            SyncFireStates(Pawn);
+            ThingWithComps weapon = ServoWeaponAt(index);
+            foreach (ServoWeaponFireState state in fireStates)
+                if (state.Weapon == weapon) state.DisableAutoFire(Pawn);
+        }
+
         internal bool ContainsWeapon(ThingWithComps weapon)
         {
             if (weapon == null) return false;
@@ -86,6 +132,7 @@ namespace ServoArmImplant
             bool added = target.GetDirectlyHeldThings().TryAddOrTransfer(
                 weapon, canMergeWithExistingStacks: false);
             MarkEquipmentDirty();
+            if (added && !ServoAutoFireEnabled(index)) StopServoAutomaticFire(index);
             return added;
         }
 
@@ -249,5 +296,20 @@ namespace ServoArmImplant
         internal List<ThingWithComps> CachedWeapons => cachedWeapons;
         internal List<ThingWithComps> CachedServoWeapons => cachedServoWeapons;
         internal ThingWithComps CachedHandWeapon => cachedHandWeapon;
+    }
+
+    [HarmonyPatch(typeof(CompEquippable), "Verse.IVerbOwner.VerbsStillUsableBy")]
+    internal static class Patch_ServoEquipmentUsability
+    {
+        private static void Postfix(CompEquippable __instance, Pawn p, ref bool __result)
+        {
+            if (__result) return;
+            HediffComp_ServoArm comp = ServoArmUtility.GetServoArmComp(p);
+            if (comp == null) return;
+
+            // Dedicated servo trackers are equipped weapons too. Patch only ownership:
+            // Verb.IsStillUsableBy must retain its availability and damage checks.
+            __result = comp.ServoWeaponSlot(__instance.parent) >= 0;
+        }
     }
 }

@@ -143,6 +143,18 @@ namespace ServoArmImplant
 
         internal static Verb SelectAttackVerb(Pawn pawn, Thing target, bool allowManualCastWeapons)
         {
+            HediffComp_ServoArm comp = GetServoArmComp(pawn);
+            if (comp == null) return pawn.meleeVerbs.TryGetMeleeVerb(target);
+            comp.EnsureEquipmentCache();
+            Verb orderedVerb = pawn.CurJob?.verbToUse;
+            if (orderedVerb?.IsMeleeAttack == false && IsManualFireOrder(orderedVerb)
+                && comp.CachedWeapons.Contains(orderedVerb.EquipmentSource))
+            {
+                // AttackStatic asks TryGetAttackVerb again on every shot. Keep an explicit
+                // weapon order on that weapon, including slots with automatic fire off.
+                return orderedVerb.IsStillUsableBy(pawn) ? orderedVerb : null;
+            }
+
             if (target != null && pawn.Position.AdjacentTo8WayOrInside(target.Position))
             {
                 return pawn.meleeVerbs.TryGetMeleeVerb(target);
@@ -150,14 +162,11 @@ namespace ServoArmImplant
 
             Verb longestRangeVerb = null;
             float longestRange = 0f;
-            HediffComp_ServoArm comp = GetServoArmComp(pawn);
-            if (comp == null) return pawn.meleeVerbs.TryGetMeleeVerb(target);
-            comp.EnsureEquipmentCache();
             List<ThingWithComps> equipment = comp.CachedWeapons;
             for (int i = 0; i < equipment.Count; i++)
             {
                 ThingWithComps weapon = equipment[i];
-                if (!weapon.def.IsRangedWeapon)
+                if (!weapon.def.IsRangedWeapon || !comp.AllowsAutomaticFire(weapon))
                 {
                     continue;
                 }
@@ -193,6 +202,12 @@ namespace ServoArmImplant
             }
 
             return longestRangeVerb ?? pawn.meleeVerbs.TryGetMeleeVerb(target);
+        }
+
+        internal static bool IsManualFireOrder(Verb verb)
+        {
+            Job job = verb?.CasterPawn?.CurJob;
+            return job?.playerForced == true && job.verbToUse == verb;
         }
 
     }

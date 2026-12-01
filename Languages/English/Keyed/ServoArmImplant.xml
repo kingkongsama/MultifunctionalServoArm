@@ -12,6 +12,11 @@
   <ServoArmImplant.Equip>Equip</ServoArmImplant.Equip>
   <ServoArmImplant.Replace>Replace</ServoArmImplant.Replace>
   <ServoArmImplant.Unequip>Unequip</ServoArmImplant.Unequip>
+  <ServoArmImplant.AutoFire>Auto</ServoArmImplant.AutoFire>
+  <ServoArmImplant.AutoFireOn>Auto: on</ServoArmImplant.AutoFireOn>
+  <ServoArmImplant.AutoFireOff>Auto: off</ServoArmImplant.AutoFireOff>
+  <ServoArmImplant.AutoFireDesc>On: fire automatically and hide weapon action-bar buttons. Off: show weapon buttons for manual targeting. Saved with the game and retained when replacing this slot's weapon. Turn off to control manual-only weapons.</ServoArmImplant.AutoFireDesc>
+  <ServoArmImplant.AutoFireUnavailable>Equip a ranged weapon to toggle automatic fire. This setting does not affect melee attacks.</ServoArmImplant.AutoFireUnavailable>
   <ServoArmImplant.SourceHand>primary weapon</ServoArmImplant.SourceHand>
   <ServoArmImplant.SourceInventory>inventory</ServoArmImplant.SourceInventory>
   <ServoArmImplant.SourceServo>another servo arm</ServoArmImplant.SourceServo>

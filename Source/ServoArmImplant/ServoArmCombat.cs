@@ -44,7 +44,11 @@ namespace ServoArmImplant
                 // Equipment Verbs are loaded independently. Reattach the auxiliary callbacks
                 // before the first vanilla equipment tick can advance a saved burst.
                 foreach (ServoWeaponFireState state in fireStates)
-                    state?.RestoreAfterLoad(Pawn);
+                {
+                    if (state == null) continue;
+                    state.RestoreAfterLoad(Pawn);
+                    if (!AllowsAutomaticFire(state.Weapon)) state.DisableAutoFire(Pawn);
+                }
             }
         }
 
@@ -123,7 +127,7 @@ namespace ServoArmImplant
             {
                 ServoWeaponFireState state = fireStates[i];
                 if (state.Weapon == leadWeapon) continue;
-                if (hasRangedAttack) state.Tick(pawn, sharedTarget);
+                if (hasRangedAttack) state.Tick(this, sharedTarget);
                 else state.Stop();
             }
 
@@ -183,10 +187,12 @@ namespace ServoArmImplant
         internal ThingWithComps Weapon => weapon;
         internal Pawn Pawn => verb?.CasterPawn;
 
-        internal void Tick(Pawn pawn, LocalTargetInfo target)
+        internal void Tick(HediffComp_ServoArm comp, LocalTargetInfo target)
         {
+            Pawn pawn = comp.Pawn;
             // Manual-only attacks still require an explicit player order.
-            if (!ResolveVerb(pawn) || verb.verbProps.onlyManualCast)
+            if (!comp.AllowsAutomaticFire(weapon)
+                || !ResolveVerb(pawn) || verb.verbProps.onlyManualCast)
             {
                 Stop();
                 return;
@@ -244,16 +250,27 @@ namespace ServoArmImplant
             warmupTicksLeft = 0;
         }
 
-        internal void Stop()
+        internal void Stop(bool includeLeadCast = false)
         {
             // Do not reset a Verb that belongs to the pawn's original attack stance.
-            if (runtimeRegistered && verb != null && verb.state == VerbState.Bursting)
+            if ((runtimeRegistered || includeLeadCast) && verb != null && verb.state == VerbState.Bursting)
             {
                 nextFireTick = Math.Max(nextFireTick, Find.TickManager.TicksGame
                     + Math.Max(1, verb.verbProps.AdjustedCooldownTicks(verb, Pawn)));
                 verb.Reset();
             }
             ClearWarmup();
+        }
+
+        internal void DisableAutoFire(Pawn pawn)
+        {
+            // A servo weapon can also lead vanilla's attack. Cancel that warmup/burst
+            // immediately, retaining cooldown so toggling cannot accelerate firing.
+            ResolveVerb(pawn, restoring: true);
+            Stop(includeLeadCast: true);
+            if (pawn.stances?.curStance is Stance_Warmup warmup
+                && warmup.verb?.EquipmentSource == weapon)
+                pawn.stances.CancelBusyStanceSoft();
         }
 
         internal bool PrepareForVanillaCast()
@@ -431,6 +448,15 @@ namespace ServoArmImplant
     {
         private static bool Prefix(Verb __instance, ref bool __result)
         {
+            if (!__instance.IsMeleeAttack
+                && __instance.EquipmentSource?.def.IsRangedWeapon == true
+                && ServoArmUtility.GetServoArmComp(__instance.CasterPawn)
+                    ?.AllowsAutomaticFire(__instance.EquipmentSource) == false
+                && !ServoArmUtility.IsManualFireOrder(__instance))
+            {
+                __result = false;
+                return false;
+            }
             if (__instance.IsMeleeAttack && !ServoMeleeRuntime.TryGet(__instance, out _))
             {
                 HediffComp_ServoArm comp = ServoArmUtility.GetServoArmComp(__instance.CasterPawn);
