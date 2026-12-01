@@ -12,6 +12,7 @@ RimWorld 1.7.5005
 - 原版装备栏只保留主手武器。四个伺服武器使用独立固定槽位，通过选中小人后的“伺服臂装备”命令管理；替换或卸下的武器优先返回物品栏。
 - 每个伺服槽的“卸下”旁提供“自动”开关，默认开启。开启时自动开火并隐藏技能栏武器按钮；关闭时停止自动开火并显示武器按钮，以便手动指定目标。设置按槽位随存档保存，替换武器后保留。手动专用武器需关闭开关后手动发射，此开关不影响近战攻击。
 - “同时开火”表示多把远程武器并行工作；不同武器的预热、射程、射线、连发和冷却不同，子弹不保证在同一 tick 发射。
+- 植入后操作能力提高 35%，制造速度提高 15%，负重增加 75 kg。
 
 显示：
 - 使用四种独立透明贴图：FrontUpper（正面上臂）、FrontLower（正面下臂）、SideUpper（侧面上臂）、SideLower（侧面下臂）。不是旋转一张贴图凑出四种姿势。
@@ -26,6 +27,7 @@ RimWorld 1.7.5005
 - 运行贴图位于 Textures/Things/ServoArm/；Source/Art/ 保存生成提示词、锚点记录和贴图预览。旧 ServoArmEast/West 图片保留但不再使用。
 
 Features (English):
+- After installation, manipulation increases by 35%, general labor speed increases by 15%, and carrying capacity increases by 75 kg.
 - The implant is crafted at a fabrication bench after completing Bionics research; installation surgery requires Medicine level 5.
 - Five total weapon interfaces, with any mix of ranged and melee weapons. There are no separate ranged or melee capacity limits.
 - All eligible ranged weapons attack the same target in parallel with their own original warmup, burst, cooldown, range and line-of-sight rules. They do not have to emit projectiles on the exact same tick. Each servo slot has an Auto toggle beside Unequip, enabled by default and saved per slot. On: fire automatically and hide weapon buttons. Off: stop automatic fire and show weapon buttons for manual targeting, including manual-only weapons. Melee attacks are unaffected.

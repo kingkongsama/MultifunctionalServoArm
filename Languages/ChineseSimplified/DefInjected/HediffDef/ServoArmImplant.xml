@@ -2,5 +2,5 @@
 <LanguageData>
   <ServoArmImplantHediff.label>多功能伺服臂</ServoArmImplantHediff.label>
   <ServoArmImplantHediff.labelNoun>多功能伺服臂</ServoArmImplantHediff.labelNoun>
-  <ServoArmImplantHediff.description>植入躯体的伺服臂系统。五个接口可任意搭配近战和远程武器。远距离时，满足射程和射线条件的远程武器会并行攻击，各自使用原有预热和冷却；进入贴身距离后，各武器独立挥击，保留原本的近战动作、命中、伤害与冷却。</ServoArmImplantHediff.description>
+  <ServoArmImplantHediff.description>植入躯体的伺服臂系统。植入后操作能力提高35%，制造速度提高15%，负重增加75千克。五个接口可任意搭配近战和远程武器。远距离时，满足射程和射线条件的远程武器会并行攻击，各自使用原有预热和冷却；进入贴身距离后，各武器独立挥击，保留原本的近战动作、命中、伤害与冷却。</ServoArmImplantHediff.description>
 </LanguageData>

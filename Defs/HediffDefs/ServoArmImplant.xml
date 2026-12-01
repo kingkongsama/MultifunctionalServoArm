@@ -4,7 +4,7 @@
     <defName>ServoArmImplantHediff</defName>
     <label>multifunctional servo arm</label>
     <labelNoun>a multifunctional servo arm</labelNoun>
-    <description>A multifunctional servo arm system installed in the torso. Its five interfaces support any mix of ranged and melee weapons. Usable ranged weapons fire in parallel at distance, each with its own warmup and cooldown. In contact combat, weapons swing independently using their original melee attacks, hit chances, damage and cooldowns.</description>
+    <description>A multifunctional servo arm system installed in the torso. It increases manipulation by 35%, general labor speed by 15%, and carrying capacity by 75 kg. Its five interfaces support any mix of ranged and melee weapons. Usable ranged weapons fire in parallel at distance, each with its own warmup and cooldown. In contact combat, weapons swing independently using their original melee attacks, hit chances, damage and cooldowns.</description>
     <descriptionHyperlinks>
       <ThingDef>ServoArmImplant</ThingDef>
     </descriptionHyperlinks>
@@ -17,6 +17,10 @@
             <offset>0.35</offset>
           </li>
         </capMods>
+        <statOffsets>
+          <GeneralLaborSpeed>0.15</GeneralLaborSpeed>
+          <CarryingCapacity>75</CarryingCapacity>
+        </statOffsets>
       </li>
     </stages>
     <comps>

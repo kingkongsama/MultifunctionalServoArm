@@ -11,6 +11,7 @@ RimWorld 1.7.5005 mod. Requires [Harmony](https://steamcommunity.com/sharedfiles
 新增可植入躯体的多功能伺服臂，完成“仿生学”研究后可在高级制作台制作，安装手术需要医疗 5 级。植入后，小人拥有原手持接口和四个伺服爪，共五个武器槽，近战、远程武器可任意搭配。
 
 - 最多五把远程武器对同一目标并行攻击，各自保留原本的射程、预热、连发、冷却与命中规则；不同武器不保证在同一 tick 发射。
+- 植入后操作能力提高 35%，制造速度提高 15%，负重增加 75 kg。
 - 贴身时，多把近战武器可并行挥击，远程武器则使用原有枪托攻击。每把武器独立选择一种原版近战动作，并保留各自的命中、闪避、伤害和冷却。
 - 每个伺服槽的“卸下”旁提供“自动”开关，默认开启。开启时自动开火并隐藏技能栏武器按钮；关闭时停止自动开火并显示武器按钮，以便手动指定目标。设置按槽位随存档保存，替换武器后保留。手动专用武器需关闭开关后手动发射，此开关不影响近战攻击。
 - 四个伺服爪显示其装备的武器，默认将武器贴图中心锁定于爪心，并绘制在爪部上方；近战时各武器围绕爪心显示独立挥击动作。
@@ -24,6 +25,7 @@ RimWorld 1.7.5005 mod. Requires [Harmony](https://steamcommunity.com/sharedfiles
 Adds a torso implant crafted at a fabrication bench after completing Bionics research and installed with a level 5 Medicine surgery. Four servo claws and the original hand provide five total weapon slots, accepting any mix of ranged and melee weapons.
 
 - Up to five ranged weapons attack the same target in parallel, with independent original warmups, bursts, cooldowns, ranges and hit rules. Projectiles need not launch on the same tick.
+- After installation, manipulation increases by 35%, general labor speed increases by 15%, and carrying capacity increases by 75 kg.
 - In contact combat, melee weapons swing in parallel and ranged weapons use their original melee attacks. Each weapon chooses one original maneuver and retains its own hit, dodge, damage and cooldown rules.
 - Each servo slot has an Auto toggle beside Unequip, enabled by default. On: fire automatically and hide weapon action-bar buttons. Off: stop automatic fire and show weapon buttons for manual targeting. Settings are saved per slot and retained when replacing weapons. Turn off to control manual-only weapons. Melee attacks are unaffected.
 - Equipped weapons appear on the servo claws, centered over their grip sockets, with independent melee swing animations around each claw.
