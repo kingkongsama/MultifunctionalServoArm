@@ -18,6 +18,7 @@ namespace ServoArmImplant
         private LocalTargetInfo sharedTarget = LocalTargetInfo.Invalid;
         private ThingWithComps leadWeapon;
         private bool fireIdleClean;
+        private readonly List<Thing> claimedIndependentTargets = new List<Thing>(5);
 
         public override void CompPostTick(ref float severityAdjustment)
         {
@@ -83,6 +84,16 @@ namespace ServoArmImplant
             }
         }
 
+        private void RestartAuxiliaryRangedFire()
+        {
+            activeAttackJob = null;
+            sharedTarget = LocalTargetInfo.Invalid;
+            leadWeapon = null;
+            fireIdleClean = false;
+            if (fireStates == null) return;
+            foreach (ServoWeaponFireState state in fireStates) state?.ResetTargeting();
+        }
+
         private void TickAuxiliaryFire()
         {
             Pawn pawn = Pawn;
@@ -123,12 +134,26 @@ namespace ServoArmImplant
                 && !pawn.WorkTagIsDisabled(WorkTags.Violent | WorkTags.Shooting)
                 && (pawn.CurJob?.def != JobDefOf.Wait_Combat || pawn.drafter?.FireAtWill != false);
 
+            bool independentSearchAvailable = true;
+            claimedIndependentTargets.Clear();
+            if (IndependentTargeting && sharedTarget.HasThing)
+                claimedIndependentTargets.Add(sharedTarget.Thing);
+
             for (int i = 0; i < fireStates.Count; i++)
             {
                 ServoWeaponFireState state = fireStates[i];
                 if (state.Weapon == leadWeapon) continue;
-                if (hasRangedAttack) state.Tick(this, sharedTarget);
-                else state.Stop();
+                if (!hasRangedAttack)
+                {
+                    state.Stop();
+                    continue;
+                }
+
+                if (IndependentTargeting)
+                    state.TickIndependent(this, claimedIndependentTargets,
+                        ref independentSearchAvailable);
+                else
+                    state.Tick(this, sharedTarget);
             }
 
             if (!sameAttackJob || !validTarget || closeTarget)
@@ -180,12 +205,112 @@ namespace ServoArmImplant
         private Action castCompleteCallback;
         private Action previousCastCompleteCallback;
         private bool runtimeRegistered;
+        private Thing independentTarget;
+        private int nextIndependentTargetSearchTick;
+        private Predicate<Thing> independentTargetValidator;
+        private Pawn independentSearchPawn;
+        private List<Thing> independentSearchClaims;
         internal bool StartingAuxiliaryCast { get; private set; }
 
         public ServoWeaponFireState() { }
         internal ServoWeaponFireState(ThingWithComps weapon) { this.weapon = weapon; }
         internal ThingWithComps Weapon => weapon;
         internal Pawn Pawn => verb?.CasterPawn;
+
+        internal void TickIndependent(HediffComp_ServoArm comp, List<Thing> claimedTargets,
+            ref bool searchAvailable)
+        {
+            Pawn pawn = comp.Pawn;
+            if (!comp.AllowsAutomaticFire(weapon)
+                || !ResolveVerb(pawn) || verb.verbProps.onlyManualCast)
+            {
+                Stop();
+                return;
+            }
+
+            Thing fallbackTarget = IsIndependentTargetUsable(pawn, independentTarget, false)
+                ? independentTarget : null;
+            if (fallbackTarget != null && !claimedTargets.Contains(fallbackTarget))
+            {
+                claimedTargets.Add(fallbackTarget);
+                if (!TickResolved(pawn, fallbackTarget, false))
+                {
+                    independentTarget = null;
+                    nextIndependentTargetSearchTick = 0;
+                }
+                return;
+            }
+
+            int ticks = Find.TickManager.TicksGame;
+            bool targetValidated = false;
+            bool searchedThisTick = false;
+            if (searchAvailable && ticks >= nextIndependentTargetSearchTick)
+            {
+                searchAvailable = false;
+                searchedThisTick = true;
+                nextIndependentTargetSearchTick = ticks + 30;
+                independentSearchPawn = pawn;
+                independentSearchClaims = claimedTargets;
+                independentTargetValidator ??= IsUnclaimedIndependentTarget;
+                try
+                {
+                    IAttackTarget target = AttackTargetFinder.BestAttackTarget(
+                        pawn,
+                        TargetScanFlags.NeedThreat | TargetScanFlags.NeedAutoTargetable,
+                        independentTargetValidator,
+                        0f,
+                        verb.EffectiveRange);
+                    independentTarget = target?.Thing;
+                }
+                finally
+                {
+                    independentSearchPawn = null;
+                    independentSearchClaims = null;
+                }
+
+                if (independentTarget != null)
+                {
+                    targetValidated = true;
+                    claimedTargets.Add(independentTarget);
+                }
+            }
+
+            if (independentTarget == null)
+            {
+                for (int i = 0; i < claimedTargets.Count; i++)
+                {
+                    Thing claimedTarget = claimedTargets[i];
+                    if (!IsIndependentTargetUsable(pawn, claimedTarget, true)) continue;
+                    independentTarget = claimedTarget;
+                    targetValidated = true;
+                    break;
+                }
+            }
+
+            if (!TickResolved(pawn,
+                    independentTarget == null ? LocalTargetInfo.Invalid : independentTarget,
+                    targetValidated))
+            {
+                independentTarget = null;
+                if (!searchedThisTick) nextIndependentTargetSearchTick = 0;
+            }
+        }
+
+        private bool IsUnclaimedIndependentTarget(Thing target)
+        {
+            return IsIndependentTargetUsable(independentSearchPawn, target, true)
+                && !independentSearchClaims.Contains(target);
+        }
+
+        private bool IsIndependentTargetUsable(Pawn pawn, Thing target, bool requireLineOfSight)
+        {
+            if (pawn == null || target == null || target.Destroyed || !target.Spawned
+                || target.Map != pawn.Map
+                || target == pawn || !target.HostileTo(pawn))
+                return false;
+            if (target is Pawn victim && (victim.Dead || victim.Downed)) return false;
+            return !requireLineOfSight || verb.CanHitTargetFrom(pawn.Position, target);
+        }
 
         internal void Tick(HediffComp_ServoArm comp, LocalTargetInfo target)
         {
@@ -198,19 +323,33 @@ namespace ServoArmImplant
                 return;
             }
 
+            TickResolved(pawn, target, false);
+        }
+
+        private bool TickResolved(Pawn pawn, LocalTargetInfo target, bool targetValidated)
+        {
             RegisterRuntime();
             // Every equipped Verb already advances once in EquipmentTrackerTick / CompEquippable.
             // Only advance the independent warmup here; never double-tick a burst.
-            if (verb.state == VerbState.Bursting) return;
+            if (verb.state == VerbState.Bursting) return true;
             int ticks = Find.TickManager.TicksGame;
             // After a shot, warmup remains untouched throughout cooldown. Defer LOS until
             // it can advance. Keep the zero-warmup retry path's visibility/reset behavior.
-            if (ticks < nextFireTick && warmupTicksLeft > 0) return;
-            if (!target.IsValid || verb.ApparelPreventsShooting()
-                || !verb.CanHitTargetFrom(pawn.Position, target))
+            if (ticks < nextFireTick && warmupTicksLeft > 0) return true;
+            if (!target.IsValid)
             {
                 ClearWarmup();
-                return;
+                return false;
+            }
+            if (verb.ApparelPreventsShooting())
+            {
+                ClearWarmup();
+                return true;
+            }
+            if (!targetValidated && !verb.CanHitTargetFrom(pawn.Position, target))
+            {
+                ClearWarmup();
+                return false;
             }
 
             if (!SameTarget(currentTarget, target))
@@ -219,7 +358,7 @@ namespace ServoArmImplant
                 warmupTicksLeft = WarmupTicks(pawn);
             }
 
-            if (!AdvanceWarmup(ticks)) return;
+            if (!AdvanceWarmup(ticks)) return true;
 
             StartingAuxiliaryCast = true;
             try
@@ -235,6 +374,7 @@ namespace ServoArmImplant
             {
                 StartingAuxiliaryCast = false;
             }
+            return true;
         }
 
         internal bool AdvanceWarmup(int ticks)
@@ -259,7 +399,14 @@ namespace ServoArmImplant
                     + Math.Max(1, verb.verbProps.AdjustedCooldownTicks(verb, Pawn)));
                 verb.Reset();
             }
+            independentTarget = null;
+            nextIndependentTargetSearchTick = 0;
             ClearWarmup();
+        }
+
+        internal void ResetTargeting()
+        {
+            Stop();
         }
 
         internal void DisableAutoFire(Pawn pawn)

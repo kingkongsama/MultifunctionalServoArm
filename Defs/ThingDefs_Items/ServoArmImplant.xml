@@ -3,7 +3,7 @@
   <ThingDef ParentName="ResourceBase">
     <defName>ServoArmImplant</defName>
     <label>multifunctional servo arm</label>
-    <description>A set of miniature servo arms installed in the torso. Its five weapon interfaces support any mix of ranged and melee weapons, preserving each weapon's original attacks.</description>
+    <description>A neural-linked mechadendrite array for torso implantation, providing four additional weapon slots.</description>
     <graphicData>
       <texPath>Things/Item/Health/HealthItem</texPath>
       <graphicClass>Graphic_Single</graphicClass>

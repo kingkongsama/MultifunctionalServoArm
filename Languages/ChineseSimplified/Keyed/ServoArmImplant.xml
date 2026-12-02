@@ -17,6 +17,8 @@
   <ServoArmImplant.AutoFireOff>自动：关</ServoArmImplant.AutoFireOff>
   <ServoArmImplant.AutoFireDesc>开启时自动开火并隐藏技能栏武器按钮；关闭时显示武器按钮，可手动指定目标。设置随存档保存，替换武器后沿用此槽位的设置。手动专用武器需关闭此开关后手动发射。</ServoArmImplant.AutoFireDesc>
   <ServoArmImplant.AutoFireUnavailable>装备远程武器后可开关自动开火。此开关不影响近战攻击。</ServoArmImplant.AutoFireUnavailable>
+  <ServoArmImplant.IndependentTargeting>独立瞄准</ServoArmImplant.IndependentTargeting>
+  <ServoArmImplant.IndependentTargetingDesc>开启后，四个伺服臂优先选择不同目标，并避开主手当前目标；可用目标不足时允许集火。关闭后，自动武器共享当前目标。设置随存档保存。</ServoArmImplant.IndependentTargetingDesc>
   <ServoArmImplant.SourceHand>主手</ServoArmImplant.SourceHand>
   <ServoArmImplant.SourceInventory>物品栏</ServoArmImplant.SourceInventory>
   <ServoArmImplant.SourceServo>其他伺服臂</ServoArmImplant.SourceServo>

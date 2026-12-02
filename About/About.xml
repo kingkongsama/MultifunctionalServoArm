@@ -21,5 +21,7 @@
   <incompatibleWith>
     <li>CETeam.CombatExtended</li>
   </incompatibleWith>
-  <description>多功能伺服臂 / Multifunctional servo arm. 共五个武器接口，近战与远程武器可任意搭配；远程武器可并行开火，贴身时各武器可独立挥击，保留原本的近战伤害与冷却。不兼容 Combat Extended。 Five weapon interfaces support any mix of ranged and melee weapons. Ranged weapons fire in parallel; in contact combat, weapons swing independently using their original melee damage and cooldowns. Incompatible with Combat Extended.</description>
+  <description>神经直连的多功能机械附肢，提供四个额外武器槽，可并行使用近战或远程武器。不兼容 Combat Extended。
+
+Neural-linked multifunctional mechadendrites with four additional weapon slots for parallel ranged or melee combat. Incompatible with Combat Extended.</description>
 </ModMetaData>

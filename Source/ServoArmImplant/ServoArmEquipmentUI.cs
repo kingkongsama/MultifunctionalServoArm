@@ -26,6 +26,7 @@ namespace ServoArmImplant
     public sealed partial class HediffComp_ServoArm
     {
         private Command_Action manageEquipmentCommand;
+        private Command_Toggle independentTargetingCommand;
 
         public override IEnumerable<Gizmo> CompGetGizmos()
         {
@@ -40,6 +41,19 @@ namespace ServoArmImplant
                 };
             }
             yield return manageEquipmentCommand;
+
+            if (independentTargetingCommand == null)
+            {
+                independentTargetingCommand = new Command_Toggle
+                {
+                    defaultLabel = "ServoArmImplant.IndependentTargeting".Translate(),
+                    defaultDesc = "ServoArmImplant.IndependentTargetingDesc".Translate(),
+                    icon = TexCommand.Attack,
+                    isActive = () => IndependentTargeting,
+                    toggleAction = () => SetIndependentTargeting(!IndependentTargeting)
+                };
+            }
+            yield return independentTargetingCommand;
 
             bool showAttackGizmos = PawnAttackGizmoUtility.CanShowEquipmentGizmos();
             for (int i = 0; i < 4; i++)

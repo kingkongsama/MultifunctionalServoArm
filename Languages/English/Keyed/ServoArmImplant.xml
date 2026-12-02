@@ -17,6 +17,8 @@
   <ServoArmImplant.AutoFireOff>Auto: off</ServoArmImplant.AutoFireOff>
   <ServoArmImplant.AutoFireDesc>On: fire automatically and hide weapon action-bar buttons. Off: show weapon buttons for manual targeting. Saved with the game and retained when replacing this slot's weapon. Turn off to control manual-only weapons.</ServoArmImplant.AutoFireDesc>
   <ServoArmImplant.AutoFireUnavailable>Equip a ranged weapon to toggle automatic fire. This setting does not affect melee attacks.</ServoArmImplant.AutoFireUnavailable>
+  <ServoArmImplant.IndependentTargeting>Independent targeting</ServoArmImplant.IndependentTargeting>
+  <ServoArmImplant.IndependentTargetingDesc>On: the four servo arms prefer different targets and avoid the primary weapon's current target, but may focus fire when targets run out. Off: automatic weapons share the current target. Saved with the game.</ServoArmImplant.IndependentTargetingDesc>
   <ServoArmImplant.SourceHand>primary weapon</ServoArmImplant.SourceHand>
   <ServoArmImplant.SourceInventory>inventory</ServoArmImplant.SourceInventory>
   <ServoArmImplant.SourceServo>another servo arm</ServoArmImplant.SourceServo>

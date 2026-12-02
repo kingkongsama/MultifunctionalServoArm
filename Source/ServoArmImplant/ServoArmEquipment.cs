@@ -13,6 +13,7 @@ namespace ServoArmImplant
         private Pawn_EquipmentTracker servoSlot3;
         private int equipmentStorageVersion = 1;
         private int autoFireDisabledSlots;
+        private bool independentTargeting;
 
         private readonly List<ThingWithComps> cachedWeapons = new List<ThingWithComps>(5);
         private readonly List<ThingWithComps> cachedServoWeapons = new List<ThingWithComps>(4);
@@ -30,6 +31,7 @@ namespace ServoArmImplant
             Scribe_Deep.Look(ref servoSlot3, "servoArmSlot3", Pawn);
             Scribe_Values.Look(ref equipmentStorageVersion, "servoArmEquipmentVersion", 0);
             Scribe_Values.Look(ref autoFireDisabledSlots, "servoArmAutoFireDisabledSlots", 0);
+            Scribe_Values.Look(ref independentTargeting, "servoArmIndependentTargeting", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 EnsureServoSlots();
@@ -73,6 +75,15 @@ namespace ServoArmImplant
         internal bool ServoAutoFireEnabled(int index)
         {
             return index >= 0 && index < 4 && (autoFireDisabledSlots & (1 << index)) == 0;
+        }
+
+        internal bool IndependentTargeting => independentTargeting;
+
+        internal void SetIndependentTargeting(bool enabled)
+        {
+            if (independentTargeting == enabled) return;
+            independentTargeting = enabled;
+            RestartAuxiliaryRangedFire();
         }
 
         internal bool AllowsAutomaticFire(ThingWithComps weapon)

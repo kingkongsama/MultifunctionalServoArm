@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <ServoArmImplant.label>多功能伺服臂</ServoArmImplant.label>
-  <ServoArmImplant.description>一组安装在躯体上的微型伺服臂。五个武器接口可任意搭配近战和远程武器，并保留每把武器原本的攻击方式。</ServoArmImplant.description>
+  <ServoArmImplant.description>一组用于躯体植入的神经直连机械附肢，提供四个额外武器槽。</ServoArmImplant.description>
 </LanguageData>

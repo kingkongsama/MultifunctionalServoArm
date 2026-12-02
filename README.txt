@@ -6,11 +6,12 @@ RimWorld 1.7.5005
 - 完成“仿生学”研究后，可在高级制作台制作多功能伺服臂；安装手术需要医疗 5 级。
 - 植入后共有 5 个武器接口，近战与远程武器可以任意搭配，总数不超过 5 把。
 - 每把武器保留自己的原版 Verb、射程、伤害、弹药和特殊攻击。
-- 远距离攻击同一目标时，所有射程和射线条件允许的远程武器会同时工作；每把武器独立使用自己的预热、连发和冷却。
+- 关闭“独立瞄准”时，所有远程武器攻击同一目标；开启后，四个伺服臂优先选择不同目标，可用目标不足时允许集火。
 - 进入贴身距离后，多把近战武器可并行挥击，远程武器使用原有的枪托等近战动作；每把武器独立选择一种原版动作，保留命中、闪避、伤害、特效与冷却。
 - 原手持接口使用原版近战攻击流程，四个伺服槽位独立攻击同一目标；每把武器的多个攻击动作共享冷却，未命中也消耗冷却。目标超出贴身距离、倒地或消失后停止后续攻击（明确命令攻击倒地目标时除外），昏迷和社交斗殴不会触发额外攻击。
 - 原版装备栏只保留主手武器。四个伺服武器使用独立固定槽位，通过选中小人后的“伺服臂装备”命令管理；替换或卸下的武器优先返回物品栏。
 - 每个伺服槽的“卸下”旁提供“自动”开关，默认开启。开启时自动开火并隐藏技能栏武器按钮；关闭时停止自动开火并显示武器按钮，以便手动指定目标。设置按槽位随存档保存，替换武器后保留。手动专用武器需关闭开关后手动发射，此开关不影响近战攻击。
+- 技能栏提供“独立瞄准”开关，默认关闭并随存档保存。每把武器独立使用原有的射程、预热、连发、冷却与命中规则。
 - “同时开火”表示多把远程武器并行工作；不同武器的预热、射程、射线、连发和冷却不同，子弹不保证在同一 tick 发射。
 - 植入后操作能力提高 35%，制造速度提高 15%，负重增加 75 kg。
 
@@ -30,7 +31,7 @@ Features (English):
 - After installation, manipulation increases by 35%, general labor speed increases by 15%, and carrying capacity increases by 75 kg.
 - The implant is crafted at a fabrication bench after completing Bionics research; installation surgery requires Medicine level 5.
 - Five total weapon interfaces, with any mix of ranged and melee weapons. There are no separate ranged or melee capacity limits.
-- All eligible ranged weapons attack the same target in parallel with their own original warmup, burst, cooldown, range and line-of-sight rules. They do not have to emit projectiles on the exact same tick. Each servo slot has an Auto toggle beside Unequip, enabled by default and saved per slot. On: fire automatically and hide weapon buttons. Off: stop automatic fire and show weapon buttons for manual targeting, including manual-only weapons. Melee attacks are unaffected.
+- With Independent targeting off, all eligible ranged weapons attack the same target. When enabled, the four servo arms prefer different targets and focus fire only when targets run out. Each weapon retains its original warmup, burst, cooldown, range and line-of-sight rules. Each servo slot has an Auto toggle beside Unequip, enabled by default and saved per slot. On: fire automatically and hide weapon buttons. Off: stop automatic fire and show weapon buttons for manual targeting, including manual-only weapons. Melee attacks are unaffected.
 - In contact range, weapons attack in parallel using their original melee Verbs, including gun-butt attacks. Each weapon selects one original maneuver per cycle, with independent cooldown, hit/dodge, damage, special effects and swing animation. Misses also consume cooldown. Attacks stop when the victim leaves contact range, is downed (unless explicitly ordered), or disappears; stun and social fights suppress auxiliary attacks.
 - The vanilla equipment tracker keeps only the primary weapon. Four independent fixed servo slots are managed through the Servo arm equipment command; replacing or unequipping a servo weapon returns it to inventory. Simple Sidearms excludes pawns with this implant.
 
