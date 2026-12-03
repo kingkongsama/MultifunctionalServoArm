@@ -146,6 +146,8 @@ namespace ServoArmImplant
             HediffComp_ServoArm comp = GetServoArmComp(pawn);
             if (comp == null) return pawn.meleeVerbs.TryGetMeleeVerb(target);
             comp.EnsureEquipmentCache();
+            bool targetCanBeChecked = pawn.Spawned && target?.Destroyed == false
+                && target.Spawned && target.Map == pawn.Map;
             Verb orderedVerb = pawn.CurJob?.verbToUse;
             if (orderedVerb?.IsMeleeAttack == false && IsManualFireOrder(orderedVerb)
                 && comp.CachedWeapons.Contains(orderedVerb.EquipmentSource))
@@ -155,7 +157,7 @@ namespace ServoArmImplant
                 return orderedVerb.IsStillUsableBy(pawn) ? orderedVerb : null;
             }
 
-            if (target != null && pawn.Position.AdjacentTo8WayOrInside(target.Position))
+            if (targetCanBeChecked && pawn.Position.AdjacentTo8WayOrInside(target.Position))
             {
                 return pawn.meleeVerbs.TryGetMeleeVerb(target);
             }
@@ -181,6 +183,7 @@ namespace ServoArmImplant
                 for (int j = 0; j < verbs.Count; j++)
                 {
                     Verb verb = verbs[j];
+                    if (verb.caster != pawn) verb.caster = pawn;
                     if (verb.IsMeleeAttack || !verb.verbProps.isPrimary || !verb.IsStillUsableBy(pawn))
                     {
                         continue;
@@ -191,7 +194,7 @@ namespace ServoArmImplant
                         continue;
                     }
 
-                    if (target != null && verb.CanHitTargetFrom(pawn.Position, target)) return verb;
+                    if (targetCanBeChecked && verb.CanHitTargetFrom(pawn.Position, target)) return verb;
                     float range = verb.EffectiveRange;
                     if (longestRangeVerb == null || range.CompareTo(longestRange) > 0)
                     {

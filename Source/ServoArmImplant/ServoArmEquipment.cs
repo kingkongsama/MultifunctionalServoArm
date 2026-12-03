@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
@@ -7,13 +8,22 @@ namespace ServoArmImplant
 {
     public sealed partial class HediffComp_ServoArm
     {
-        private Pawn_EquipmentTracker servoSlot0;
-        private Pawn_EquipmentTracker servoSlot1;
-        private Pawn_EquipmentTracker servoSlot2;
-        private Pawn_EquipmentTracker servoSlot3;
-        private int equipmentStorageVersion = 1;
+        private ServoWeaponSlot servoSlot0;
+        private ServoWeaponSlot servoSlot1;
+        private ServoWeaponSlot servoSlot2;
+        private ServoWeaponSlot servoSlot3;
+
+        // Version 1 saves used Pawn_EquipmentTracker for these slots. Keep the old fields
+        // only long enough to move their contents into notification-free containers.
+        private Pawn_EquipmentTracker legacyServoSlot0;
+        private Pawn_EquipmentTracker legacyServoSlot1;
+        private Pawn_EquipmentTracker legacyServoSlot2;
+        private Pawn_EquipmentTracker legacyServoSlot3;
+        private int equipmentStorageVersion = 2;
         private int autoFireDisabledSlots;
         private bool independentTargeting;
+
+        [ThreadStatic] private static bool suppressLegacyEquipmentRemoval;
 
         private readonly List<ThingWithComps> cachedWeapons = new List<ThingWithComps>(5);
         private readonly List<ThingWithComps> cachedServoWeapons = new List<ThingWithComps>(4);
@@ -24,23 +34,36 @@ namespace ServoArmImplant
 
         private void ExposeEquipmentData()
         {
+            if (Scribe.mode != LoadSaveMode.Saving)
+            {
+                Scribe_Deep.Look(ref legacyServoSlot0, "servoArmSlot0", Pawn);
+                Scribe_Deep.Look(ref legacyServoSlot1, "servoArmSlot1", Pawn);
+                Scribe_Deep.Look(ref legacyServoSlot2, "servoArmSlot2", Pawn);
+                Scribe_Deep.Look(ref legacyServoSlot3, "servoArmSlot3", Pawn);
+            }
+
             EnsureServoSlots();
-            Scribe_Deep.Look(ref servoSlot0, "servoArmSlot0", Pawn);
-            Scribe_Deep.Look(ref servoSlot1, "servoArmSlot1", Pawn);
-            Scribe_Deep.Look(ref servoSlot2, "servoArmSlot2", Pawn);
-            Scribe_Deep.Look(ref servoSlot3, "servoArmSlot3", Pawn);
+            Scribe_Deep.Look(ref servoSlot0, "servoArmWeaponSlot0", Pawn);
+            Scribe_Deep.Look(ref servoSlot1, "servoArmWeaponSlot1", Pawn);
+            Scribe_Deep.Look(ref servoSlot2, "servoArmWeaponSlot2", Pawn);
+            Scribe_Deep.Look(ref servoSlot3, "servoArmWeaponSlot3", Pawn);
             Scribe_Values.Look(ref equipmentStorageVersion, "servoArmEquipmentVersion", 0);
             Scribe_Values.Look(ref autoFireDisabledSlots, "servoArmAutoFireDisabledSlots", 0);
             Scribe_Values.Look(ref independentTargeting, "servoArmIndependentTargeting", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 EnsureServoSlots();
-                MarkEquipmentDirty();
-                if (equipmentStorageVersion < 1)
+                if (equipmentStorageVersion < 2)
                 {
-                    MigrateLegacyEquipment();
-                    equipmentStorageVersion = 1;
+                    MigrateLegacyServoSlot(legacyServoSlot0, 0);
+                    MigrateLegacyServoSlot(legacyServoSlot1, 1);
+                    MigrateLegacyServoSlot(legacyServoSlot2, 2);
+                    MigrateLegacyServoSlot(legacyServoSlot3, 3);
+                    if (equipmentStorageVersion < 1) MigrateLegacyEquipment();
+                    equipmentStorageVersion = 2;
                 }
+                legacyServoSlot0 = legacyServoSlot1 = legacyServoSlot2 = legacyServoSlot3 = null;
+                MarkEquipmentDirty();
             }
         }
 
@@ -48,13 +71,13 @@ namespace ServoArmImplant
         {
             Pawn pawn = Pawn;
             if (pawn == null) return;
-            servoSlot0 ??= new Pawn_EquipmentTracker(pawn);
-            servoSlot1 ??= new Pawn_EquipmentTracker(pawn);
-            servoSlot2 ??= new Pawn_EquipmentTracker(pawn);
-            servoSlot3 ??= new Pawn_EquipmentTracker(pawn);
+            servoSlot0 ??= new ServoWeaponSlot(pawn);
+            servoSlot1 ??= new ServoWeaponSlot(pawn);
+            servoSlot2 ??= new ServoWeaponSlot(pawn);
+            servoSlot3 ??= new ServoWeaponSlot(pawn);
         }
 
-        private Pawn_EquipmentTracker SlotTracker(int index)
+        private ServoWeaponSlot Slot(int index)
         {
             EnsureServoSlots();
             switch (index)
@@ -69,7 +92,7 @@ namespace ServoArmImplant
 
         internal ThingWithComps ServoWeaponAt(int index)
         {
-            return SlotTracker(index)?.Primary;
+            return Slot(index)?.Weapon;
         }
 
         internal bool ServoAutoFireEnabled(int index)
@@ -99,10 +122,10 @@ namespace ServoArmImplant
             if (!ServoArmUtility.IsSupportedWeapon(weapon) || weapon.Destroyed) return -1;
             // Query live slot contents without refreshing all five cached weapons. This
             // also observes transfers by other mods before the next equipment tick.
-            if (servoSlot0?.Primary == weapon) return 0;
-            if (servoSlot1?.Primary == weapon) return 1;
-            if (servoSlot2?.Primary == weapon) return 2;
-            if (servoSlot3?.Primary == weapon) return 3;
+            if (servoSlot0?.Weapon == weapon) return 0;
+            if (servoSlot1?.Weapon == weapon) return 1;
+            if (servoSlot2?.Weapon == weapon) return 2;
+            if (servoSlot3?.Weapon == weapon) return 3;
             return -1;
         }
 
@@ -133,14 +156,14 @@ namespace ServoArmImplant
 
         internal bool TryEquipServoWeapon(int index, ThingWithComps weapon)
         {
-            Pawn_EquipmentTracker target = SlotTracker(index);
+            ServoWeaponSlot target = Slot(index);
             if (target == null || !ServoArmUtility.IsSupportedWeapon(weapon)
-                || weapon.Destroyed || target.Primary == weapon)
-                return target?.Primary == weapon;
+                || weapon.Destroyed || target.Weapon == weapon)
+                return target?.Weapon == weapon;
 
-            if (target.Primary != null && !TryUnequipServoWeapon(index)) return false;
+            if (target.Weapon != null && !TryUnequipServoWeapon(index)) return false;
 
-            bool added = target.GetDirectlyHeldThings().TryAddOrTransfer(
+            bool added = target.Container.TryAddOrTransfer(
                 weapon, canMergeWithExistingStacks: false);
             MarkEquipmentDirty();
             if (added && !ServoAutoFireEnabled(index)) StopServoAutomaticFire(index);
@@ -149,18 +172,20 @@ namespace ServoArmImplant
 
         internal bool TryUnequipServoWeapon(int index, bool preferDrop = false)
         {
-            Pawn_EquipmentTracker slot = SlotTracker(index);
-            ThingWithComps weapon = slot?.Primary;
+            ServoWeaponSlot slot = Slot(index);
+            ThingWithComps weapon = slot?.Weapon;
             if (slot == null || weapon == null) return true;
 
             Pawn pawn = Pawn;
             bool removed = false;
             if (preferDrop && pawn?.MapHeld != null && pawn.PositionHeld.IsValid)
-                removed = slot.TryDropEquipment(weapon, out _, pawn.PositionHeld, forbid: false);
+                removed = slot.Container.TryDrop(weapon, pawn.PositionHeld, pawn.MapHeld,
+                    ThingPlaceMode.Near, out ThingWithComps _);
             if (!removed && pawn?.inventory != null)
-                removed = slot.TryTransferEquipmentToContainer(weapon, pawn.inventory.innerContainer);
+                removed = slot.Container.TryTransferToContainer(weapon, pawn.inventory.innerContainer);
             if (!removed && pawn?.MapHeld != null && pawn.PositionHeld.IsValid)
-                removed = slot.TryDropEquipment(weapon, out _, pawn.PositionHeld, forbid: false);
+                removed = slot.Container.TryDrop(weapon, pawn.PositionHeld, pawn.MapHeld,
+                    ThingPlaceMode.Near, out ThingWithComps _);
 
             if (removed) MarkEquipmentDirty();
             return removed;
@@ -206,17 +231,42 @@ namespace ServoArmImplant
         private void TickServoEquipment()
         {
             EnsureServoSlots();
-            TickServoSlot(servoSlot0);
-            TickServoSlot(servoSlot1);
-            TickServoSlot(servoSlot2);
-            TickServoSlot(servoSlot3);
+            servoSlot0.Tick();
+            servoSlot1.Tick();
+            servoSlot2.Tick();
+            servoSlot3.Tick();
         }
 
-        private static void TickServoSlot(Pawn_EquipmentTracker slot)
+        private void MigrateLegacyServoSlot(Pawn_EquipmentTracker legacySlot, int index)
         {
-            if (slot?.HasAnything() != true) return;
-            slot.GetDirectlyHeldThings().DoTick();
-            slot.EquipmentTrackerTick();
+            ThingWithComps weapon = legacySlot?.Primary;
+            if (weapon == null) return;
+
+            ServoWeaponSlot destination = Slot(index);
+            if (destination.Weapon != null)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    ServoWeaponSlot candidate = Slot(i);
+                    if (candidate.Weapon == null)
+                    {
+                        destination = candidate;
+                        break;
+                    }
+                }
+            }
+            if (destination.Weapon != null) return;
+
+            suppressLegacyEquipmentRemoval = true;
+            try
+            {
+                legacySlot.GetDirectlyHeldThings().TryTransferToContainer(
+                    weapon, destination.Container, canMergeWithExistingStacks: false);
+            }
+            finally
+            {
+                suppressLegacyEquipmentRemoval = false;
+            }
         }
 
         internal void MigrateLegacyEquipment()
@@ -247,7 +297,7 @@ namespace ServoArmImplant
                 while (slotIndex < 4 && ServoWeaponAt(slotIndex) != null) slotIndex++;
                 if (slotIndex >= 4) break;
                 pawn.equipment.TryTransferEquipmentToContainer(
-                    weapon, SlotTracker(slotIndex).GetDirectlyHeldThings());
+                    weapon, Slot(slotIndex).Container);
                 slotIndex++;
             }
             MarkEquipmentDirty();
@@ -277,9 +327,9 @@ namespace ServoArmImplant
             RebuildEquipmentCache(hand, slot0, slot1, slot2, slot3);
         }
 
-        private static ThingWithComps ValidSlotWeapon(Pawn_EquipmentTracker slot)
+        private static ThingWithComps ValidSlotWeapon(ServoWeaponSlot slot)
         {
-            ThingWithComps weapon = slot?.Primary;
+            ThingWithComps weapon = slot?.Weapon;
             return ServoArmUtility.IsSupportedWeapon(weapon) && !weapon.Destroyed ? weapon : null;
         }
 
@@ -307,6 +357,95 @@ namespace ServoArmImplant
         internal List<ThingWithComps> CachedWeapons => cachedWeapons;
         internal List<ThingWithComps> CachedServoWeapons => cachedServoWeapons;
         internal ThingWithComps CachedHandWeapon => cachedHandWeapon;
+
+        internal static bool SuppressLegacyEquipmentRemoval => suppressLegacyEquipmentRemoval;
+    }
+
+    internal sealed class ServoWeaponSlot : IThingHolder, IExposable
+    {
+        private Pawn pawn;
+        private ServoWeaponOwner container;
+
+        internal ThingWithComps Weapon => container?.Count > 0 ? container[0] : null;
+        internal ServoWeaponOwner Container => container;
+        public IThingHolder ParentHolder => pawn;
+
+        public ServoWeaponSlot() { }
+
+        public ServoWeaponSlot(Pawn pawn)
+        {
+            this.pawn = pawn;
+            container = new ServoWeaponOwner(this);
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Deep.Look(ref container, "weapon", this);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                container ??= new ServoWeaponOwner(this);
+                BindVerbs(Weapon, notifyPickedUp: false);
+            }
+        }
+
+        public ThingOwner GetDirectlyHeldThings()
+        {
+            return container;
+        }
+
+        public void GetChildHolders(List<IThingHolder> outChildren)
+        {
+            ThingOwnerUtility.AppendThingHoldersFromThings(outChildren, container);
+        }
+
+        internal void NotifyItemAdded(ThingWithComps item)
+        {
+            BindVerbs(item, notifyPickedUp: true);
+        }
+
+        internal void Tick()
+        {
+            ThingWithComps weapon = Weapon;
+            if (weapon == null) return;
+            container.DoTick();
+            if (!weapon.Destroyed && weapon.def.tickerType != TickerType.Normal)
+                weapon.GetComp<CompEquippable>()?.verbTracker.VerbsTick();
+        }
+
+        private void BindVerbs(ThingWithComps weapon, bool notifyPickedUp)
+        {
+            List<Verb> verbs = weapon?.GetComp<CompEquippable>()?.AllVerbs;
+            if (verbs == null) return;
+            for (int i = 0; i < verbs.Count; i++)
+            {
+                verbs[i].caster = pawn;
+                if (notifyPickedUp) verbs[i].Notify_PickedUp();
+            }
+        }
+    }
+
+    internal sealed class ServoWeaponOwner : ThingOwner<ThingWithComps>
+    {
+        public ServoWeaponOwner() { }
+
+        public ServoWeaponOwner(ServoWeaponSlot owner)
+            : base(owner, oneStackOnly: true) { }
+
+        protected override void NotifyAdded(Thing item)
+        {
+            (owner as ServoWeaponSlot)?.NotifyItemAdded(item as ThingWithComps);
+        }
+
+        protected override void NotifyRemoved(Thing item) { }
+    }
+
+    [HarmonyPatch(typeof(ThingOwner), "NotifyRemoved")]
+    internal static class Patch_LegacyServoContainerRemoval
+    {
+        private static bool Prefix()
+        {
+            return !HediffComp_ServoArm.SuppressLegacyEquipmentRemoval;
+        }
     }
 
     [HarmonyPatch(typeof(CompEquippable), "Verse.IVerbOwner.VerbsStillUsableBy")]
@@ -318,7 +457,8 @@ namespace ServoArmImplant
             HediffComp_ServoArm comp = ServoArmUtility.GetServoArmComp(p);
             if (comp == null) return;
 
-            // Dedicated servo trackers are equipped weapons too. Patch only ownership:
+            // Dedicated servo containers hold usable weapons without invoking the main-hand
+            // equipment lifecycle. Patch only ownership:
             // Verb.IsStillUsableBy must retain its availability and damage checks.
             __result = comp.ServoWeaponSlot(__instance.parent) >= 0;
         }
